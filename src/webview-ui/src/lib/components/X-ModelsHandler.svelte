@@ -24,13 +24,14 @@
 		selectedModels = $bindable({}),
 		isLoading = $bindable(false),
 		userRoles = [],
-		appName
+		appName,
 	}: TProps = $props();
 
+	type TTimer = ReturnType<typeof setTimeout>;
 	let cbGroup = $state<string[]>([]);
 	let rbGroup = $state('');
 	let openModelName = $state<string | null>(null);
-	let timer: ReturnType<typeof setTimeout> | null = null;
+	let timer: TTimer;
 
 	let tooltipBlockEl = $state<HTMLDivElement>();
 	let emptyModel: Model = { fields: [], attrs: [] };
@@ -69,9 +70,9 @@
 	// 	}
 	// }
 
-	const childCallingParent = (msg: string) => {
-		g.innerText = msg;
-	};
+	// const childCallingParent = (msg: string) => {
+	// 	g.innerText = msg;
+	// };
 
 	export const modelsPermissions = (modelName: string, model: Model) => {
 		console.log('ModelHandler.svelte modelsPermissions called', modelName, model.permissions);
@@ -89,9 +90,7 @@
 		// if (models[modelName]) {
 		// 	models[modelName].permissions = model.permissions;
 		// }
-		const cb = modelWrapperEl?.querySelector(
-			`input[type=checkbox][value=${modelName}]`
-		) as HTMLInputElement;
+		const cb = modelWrapperEl?.querySelector(`input[type=checkbox][value=${modelName}]`) as HTMLInputElement;
 		cb.checked = model.permissions !== '';
 	};
 	export const exportModels = async (e?: Event) => {
@@ -127,7 +126,7 @@
 				selectedModels[routeName] = {};
 				(selectedModels[routeName] as SelectedModel)[modelName] = {
 					routeName,
-					permissions
+					permissions,
 				};
 			}
 		}
@@ -183,7 +182,7 @@
 				zIndex: '9999',
 				pointerEvents: 'auto',
 				opacity: '1',
-				cursor: 'pointer'
+				cursor: 'pointer',
 			});
 		}
 	}
@@ -220,7 +219,7 @@
 		extraModels.add(capName);
 		models = {
 			...models,
-			[capName]: emptyModel
+			[capName]: emptyModel,
 		};
 
 		newModelName = '';
@@ -233,7 +232,7 @@
 		tooltip.show(e, `Model "${targetModelName}" to be removed.`, 2000, 'above', {
 			color: 'crimson',
 			backgroundColor: '#fff0f0',
-			border: '1px solid crimson'
+			border: '1px solid crimson',
 		});
 		const confirmed = true;
 		if (confirmed) {
@@ -337,15 +336,15 @@
 	function willBeRouteName(e: MouseEvent) {
 		const val = (e.target as HTMLInputElement).value;
 		if (e.type === 'mouseenter') {
-			clearTimeout(timer as NodeJS.Timeout);
+			clearTimeout(timer);
 			timer = setTimeout(() => {
 				tooltip.show(e, `Route Name,${appName}/src/routes/<b>${val}</b>`, 3000, 'above', {
 					color: 'navy',
 					border: '1px solid gray',
 					backgroundColor: '#f1f1f1',
-					padding: '2px 5px'
+					padding: '2px 5px',
 				});
-			}, 700);
+			}, 700) as TTimer;
 		} else if (e.type === 'mouseleave') {
 			tooltip.hide();
 		}
@@ -390,17 +389,10 @@
 </div>
 
 {#snippet permissions(modelName: string)}
-	<ModelPermissions
-		bind:this={userRolesEls[modelName]}
-		{userRoles}
-		bind:models
-		{modelName}
-		{modelsPermissions}
-		{childCallingParent}
-	/>
+	<ModelPermissions bind:this={userRolesEls[modelName]} {userRoles} bind:models {modelName} {modelsPermissions} />
 {/snippet}
 
-{#snippet summaryDetailsModel(modelName: string, ix: number)}
+{#snippet summaryDetailsModel(modelName: string, _: number)}
 	{@const modely = models[modelName] as Model}
 	<div style="position:relative;">
 		<input
@@ -410,7 +402,7 @@
 			onchange={exportModels}
 			onmouseenter={willBeRouteName}
 			onmouseleave={() => {
-				clearTimeout(timer as NodeJS.Timeout);
+				clearTimeout(timer as TTimer);
 				tooltip.hide();
 			}}
 			style="position:absolute;top:0;left:4px;color:var(--candidate-color);background-color:var(--candidate-bg-color);width:5rem;height:1rem;padding:0 0 0 5px;margin:4px 0 0 0;border:none;font-size:14px;"
@@ -441,11 +433,7 @@
 				{@render permissions(modelName)}
 			</summary>
 
-			<div
-				class="cr-fields-column"
-				onclick={(e) => removeExtraModelField(e, modelName)}
-				aria-hidden={true}
-			>
+			<div class="cr-fields-column" onclick={(e) => removeExtraModelField(e, modelName)} aria-hidden={true}>
 				{#if extraModels.has(modelName)}
 					<p class:remove-field={openModelName === modelName}>click field name to remove</p>
 				{/if}
@@ -501,12 +489,7 @@
 	</div>
 	<div class="add-extra-model">
 		<span class="main-class" style={messageColor}>{message}</span>
-		<input
-			type="text"
-			bind:value={newModelName}
-			onkeyup={addNewModel}
-			placeholder="Add extra model"
-		/>
+		<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
 		<button onclick={addNewModel} disabled={!newModelName}>add</button>
 		<button onclick={removeModel} disabled={!newModelName}>remove</button>
 	</div>

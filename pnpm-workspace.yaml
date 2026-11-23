@@ -9,3 +9,5 @@ permissions:
     build: true
   dotenv:
     skills: false
+packages:
+  - 'src/webview-ui'

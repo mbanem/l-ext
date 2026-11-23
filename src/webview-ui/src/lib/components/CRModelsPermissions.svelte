@@ -26,7 +26,7 @@
 		roleSelected(span, targetModelName);
 	}
 
-	async function roleSelected(el: HTMLElement, model: string) {
+	async function roleSelected(_: HTMLElement, model: string) {
 		console.log('role selected', model);
 		selectedModelName = model;
 
@@ -34,7 +34,7 @@
 			// Position relative to wrapper container bounds
 			Object.assign(dropdownEl.style, {
 				top: `${wrapperEl.offsetTop + wrapperEl.offsetHeight + 2}px`,
-				left: `${wrapperEl.offsetLeft}px`
+				left: `${wrapperEl.offsetLeft}px`,
 			});
 			dropdownEl.classList.toggle('hidden');
 		}
@@ -103,8 +103,7 @@
 <div
 	bind:this={dropdownEl}
 	class="dropdown hidden"
-	onclick={(e: MouseEvent) =>
-		toggleRole(e, selectedModelName, (e.target as HTMLElement)?.innerText.slice(2))}
+	onclick={(e: MouseEvent) => toggleRole(e, selectedModelName, (e.target as HTMLElement)?.innerText.slice(2))}
 	onmouseleave={hideDropdown}
 	role="presentation"
 >

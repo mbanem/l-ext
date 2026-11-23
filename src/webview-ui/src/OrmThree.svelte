@@ -1,209 +1,196 @@
 <script lang="ts">
-  import { vscode } from '$lib/utils/helpers.browser'
-  import { onMount, tick } from 'svelte'
-  import { SvelteMap } from 'svelte/reactivity'
-  import CRModelsHandler from '$lib/components/X-ModelsHandler.svelte'
+	import { vscode } from '$lib/utils/helpers.browser';
+	import { onMount, tick } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import ModelsHandler from '$lib/components/ModelsHandler.svelte';
 
-  type TProps = {
-    pageInfo: TCallbackFunc
-  }
-  let { pageInfo = $bindable() }: TProps = $props()
-  let isActive = $state(false)
-  function handlePageInfo() {
-    isActive = isActive ? false : true
-  }
-  pageInfo = handlePageInfo as TCallbackFunc
-  console.log('[OrmThree] entry point')
+	type TProps = {
+		pageInfo: TCallbackFunc;
+	};
+	let { pageInfo = $bindable() }: TProps = $props();
+	let isActive = $state(false);
+	function handlePageInfo() {
+		isActive = isActive ? false : true;
+	}
+	pageInfo = handlePageInfo as TCallbackFunc;
+	console.log('[OrmThree] entry point');
 
-  let videoUris = $state<Record<string, string>>({})
-  let videoName = $state('')
-  let dialogEl = $state<HTMLDialogElement | null>(null)
-  async function setVideoName(name: string) {
-    console.log('[OrmThree] videoUris[videoName]', videoUris[videoName])
-    console.log('[OrmThree] setVideoName', name, dialogEl)
-    videoName = `${name}Video`
-    // Wait for Svelte 5 to update the DOM reactive markup based on the new videoName
-    await tick()
-    // Open modal once video name is set
-    dialogEl?.showModal()
-  }
-  function closeModal() {
-    dialogEl?.close()
-    videoName = ''
-  }
-  function handleDialogClick(e: MouseEvent) {
-    if (!dialogEl) {
-      console.log('[OrmThree] handleDialogClick no dialogEL')
-      return}
+	let videoUris = $state<Record<string, string>>({});
+	let videoName = $state('');
+	let dialogEl = $state<HTMLDialogElement | null>(null);
 
-    // Get the inner bounding rectangle of the dialog
-    const rect = dialogEl.getBoundingClientRect()
+	async function setVideo(name: string) {
+		console.log('[OrmThree] videoUris[videoName]', videoUris[videoName]);
+		console.log('[OrmThree] setVideo', name, dialogEl);
+		videoName = `${name}`;
+		// Wait for Svelte 5 to update the DOM reactive markup based on the new videoName
+		await tick();
+		// Open modal once video name is set
+		dialogEl?.showModal();
+	}
 
-    // Check if the click occurred OUTSIDE the dialog's visible boundaries (on the backdrop)
-    const isOutside =
-      e.clientX < rect.left ||
-      e.clientX > rect.right + 50 ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom + 50
+	function closeModal() {
+		dialogEl?.close();
+		videoName = '';
+	}
 
-    if (isOutside) {
-      closeModal()
-    }
-  }
+	function handleDialogClick(e: MouseEvent) {
+		if (!dialogEl) {
+			console.log('[OrmThree] handleDialogClick no dialogEL');
+			return;
+		}
 
-  let appName = $state('')
-  let isLoading = $state(true)
-  // const vscode = acquireVsCodeApi()
-  let models: Models = $state<Models>({}) as Models
-    // console.log('models', models??'no models')
-  let inAction = $state(false)
-  // NOTE selectedModels are maintained by CRModelPermissionHandler
-  // when any checkbox on a component model list is selected
-  // the component keeps this selectedModels in sync
-  // it is Record<ModelName,{routeName, permissions?}>
-  let selectedModels = new SvelteMap<string, SelectedModel>();
-  let userRoles = $state<string[]>([])
-  // // what components users want to include in newnly generated pages
-  let crComponents: string[] = $state([
-    'CRInput',
-    'CRSpinner',
-    'CRActivity',
-    'CRTooltip',
-    'CRSummaryDetails',
-  ])
+		// Get the inner bounding rectangle of the dialog
+		const rect = dialogEl.getBoundingClientRect();
 
-  // what authentication/authorization to implement should be optional?
-  let appFeatures: string[] = $state([])
+		// Check if the click occurred OUTSIDE the dialog's visible boundaries (on the backdrop)
+		const isOutside =
+			e.clientX < rect.left || e.clientX > rect.right + 50 || e.clientY < rect.top || e.clientY > rect.bottom + 50;
 
-  function getPayload() {
-    // if (Object.keys(selectedModels).length === 0) {
-    if (selectedModels.size === 0) {
-      return selectedModels
-    }
+		if (isOutside) {
+			closeModal();
+		}
+	}
 
-    let payload: Payload = {}
-    if (crComponents.length) {
-      payload['crComponents'] = $state.snapshot(crComponents)
-    }
-    for (const key of ['authorization', 'authentication']) {
-      const el = document.querySelector(
-        `input[name=${key}]:checked`,
-      ) as HTMLInputElement
-      if (el) {
-        payload[key] = el.value
-      }
-    }
-    if (appFeatures.length) {
-      payload['features'] = $state.snapshot(appFeatures)
-    }
+	let appName = $state('');
+	let isLoading = $state(true);
+	// const vscode = acquireVsCodeApi()
+	let models: Models = $state<Models>({}) as Models;
+	// console.log('models', models??'no models')
+	let inAction = $state(false);
+	// NOTE selectedModels are maintained by CRModelPermissionHandler
+	// when any checkbox on a component model list is selected
+	// the component keeps this selectedModels in sync
+	// it is Record<ModelName,{routeName, permissions?}>
+	let selectedModels = new SvelteMap<string, SelectedModel>();
+	let userRoles = $state<string[]>([]);
+	// // what components users want to include in newnly generated pages
+	let crComponents: string[] = $state(['CRInput', 'CRSpinner', 'CRActivity', 'CRTooltip', 'CRSummaryDetails']);
 
-    payload['selectedModels'] = $state.snapshot(selectedModels)
+	// what authentication/authorization to implement should be optional?
+	let appFeatures: string[] = $state([]);
 
-    return payload
-  }
+	function getPayload() {
+		// if (Object.keys(selectedModels).length === 0) {
+		if (selectedModels.size === 0) {
+			return selectedModels;
+		}
 
-  // Webview sends message to the extension
-  function createCRUDSupport(e: MouseEvent) {
-    if (buttonNotAllowed) {
-      return
-    }
-    inAction = true
-    const el = e.target as HTMLDivElement
-    el.style.cursor = 'none'
-    let payload = JSON.stringify(getPayload())
-    vscode.postMessage({
-      command: 'CreateCrudSupport',
-      payload: payload,
-    })
-  }
-  function closetheApp() {
-    vscode.postMessage({
-      command: 'close',
-    })
-  }
+		let payload: Payload = {};
+		if (crComponents.length) {
+			payload['crComponents'] = $state.snapshot(crComponents);
+		}
+		for (const key of ['authorization', 'authentication']) {
+			const el = document.querySelector(`input[name=${key}]:checked`) as HTMLInputElement;
+			if (el) {
+				payload[key] = el.value;
+			}
+		}
+		if (appFeatures.length) {
+			payload['features'] = $state.snapshot(appFeatures);
+		}
 
-  let buttonNotAllowed = $derived(
-    // Object.keys(selectedModels).length === 0,
-    selectedModels.size === 0,
-  ) as boolean
+		payload['selectedModels'] = $state.snapshot(selectedModels);
 
-  onMount(() => {
-    try {
-      console.log('[OrmThree] postMessage "ready" to extension')
-      vscode.postMessage({
-        command: 'ready',
-        payload: 'wait for sendingModels from extension',
-      })
+		return payload;
+	}
 
-      const handler = (event: MessageEvent) => {
-        const msg = event.data
-        //        console.log('[OrmThree] got message', msg.command)
-        switch (msg.command) {
-          case 'sendingModels':
-            const pload = $state.snapshot(JSON.parse(msg.payload))
-            console.log('[OrmThree] getting models', pload.models)
-            models = pload.models
-            userRoles = Object.keys(
-              Object.values(pload.enums)[0] as TEnum,
-            ).filter(Boolean)
-            appName = pload.appName
-            videoUris = pload.videoUris
-            console.log('[OrmThree] videoUris', pload.videoUris)
-            break
+	// Webview sends message to the extension
+	function createCRUDSupport(e: MouseEvent) {
+		if (buttonNotAllowed) {
+			return;
+		}
+		inAction = true;
+		const el = e.target as HTMLDivElement;
+		el.style.cursor = 'none';
+		let payload = JSON.stringify(getPayload());
+		vscode.postMessage({
+			command: 'CreateCrudSupport',
+			payload: payload,
+		});
+	}
+	function closetheApp() {
+		vscode.postMessage({
+			command: 'close',
+		});
+	}
 
-          case 'crudSuportDone':
-            //            console.log('[OrmThree] crudSuportDone')
-            const crudButton = document.getElementById(
-              'createBtnId',
-            ) as HTMLDivElement
-            inAction = false
-            crudButton.style.cursor = 'pointer'
-            break
-          default:
-            console.log('[App] not handled', msg.command, msg)
-        }
-        isLoading = false
-      }
-      window.addEventListener('message', handler)
-      console.log('[OrmThree] mounted event listener for "message"')
+	let buttonNotAllowed = $derived(
+		// Object.keys(selectedModels).length === 0,
+		selectedModels.size === 0
+	) as boolean;
 
-      return () => {
-        window.removeEventListener('message', handler)
-      }
-    } catch (err: unknown) {
-      console.log('[OrmThree] onMount try/catch', err)
-    }
-  })
+	onMount(() => {
+		try {
+			console.log('[OrmThree] postMessage "ready" to extension');
+			vscode.postMessage({
+				command: 'ready',
+				payload: 'wait for sendingModels from extension',
+			});
+
+			const handler = (event: MessageEvent) => {
+				const msg = event.data;
+				//        console.log('[OrmThree] got message', msg.command)
+				switch (msg.command) {
+					case 'sendingModels':
+						const pload = $state.snapshot(JSON.parse(msg.payload));
+						console.log('[OrmThree] getting models', pload.models);
+						models = pload.models;
+						userRoles = Object.keys(Object.values(pload.enums)[0] as TEnum).filter(Boolean);
+						appName = pload.appName;
+						videoUris = pload.videoUris;
+						console.log('[OrmThree] videoUris', pload.videoUris);
+						break;
+
+					case 'crudSuportDone':
+						//            console.log('[OrmThree] crudSuportDone')
+						const crudButton = document.getElementById('createBtnId') as HTMLDivElement;
+						inAction = false;
+						crudButton.style.cursor = 'pointer';
+						break;
+					default:
+						console.log('[App] not handled', msg.command, msg);
+				}
+				isLoading = false;
+			};
+			window.addEventListener('message', handler);
+			console.log('[OrmThree] mounted event listener for "message"');
+
+			return () => {
+				window.removeEventListener('message', handler);
+			};
+		} catch (err: unknown) {
+			console.log('[OrmThree] onMount try/catch', err);
+		}
+	});
 </script>
 
 <svelte:head>
-  <title>CRUD Support</title>
+	<title>CRUD Support</title>
 </svelte:head>
 <dialog
-  bind:this={dialogEl}
-  onclick={handleDialogClick}
-  onclose={() => {
-    videoName = ''
-  }}
+	bind:this={dialogEl}
+	onclick={handleDialogClick}
+	onclose={() => {
+		videoName = '';
+	}}
 >
-  {#if videoUris[videoName]}
-  {console.log('[OrmThree] videoUris[videoName]', videoUris[videoName])}
-    <div class="modal-content">
-      <button class="close-btn" onclick={closeModal} aria-label="Close modal"
-        >✕</button
-      >
+	{#if videoUris[videoName]}
+		{console.log('[OrmThree] videoUris[videoName]', videoUris[videoName])}
+		<div class="modal-content">
+			<button class="close-btn" onclick={closeModal} aria-label="Close modal">✕</button>
 
-      <video autoplay loop muted playsinline src={videoUris[videoName]}>
-        <track kind="captions" />
-      </video>
-    </div>
-    {:else}
-    {console.log('[OrmThree] no videoUris[videoName]')}
-  {/if}
+			<video autoplay loop muted playsinline src={videoUris[videoName]}>
+				<track kind="captions" />
+			</video>
+		</div>
+	{:else}
+		{console.log('[OrmThree] no videoUris[videoName]')}
+	{/if}
 </dialog>
 
 {#snippet pagePurpose()}
-  <pre>
+	<pre>
   The main part of this page is on the right.
 
   1) ORM Models -- table names,
@@ -243,322 +230,287 @@
     </pre>
 {/snippet}
 {#snippet appIncludes()}
-  <label for="Navbar" class="app-labels">
-    <input
-      type="checkbox"
-      id="Navbar"
-      value="NavBar"
-      bind:group={appFeatures}
-    />
-    Include navbar in app root +layout.svelte</label
-  >
-  <label for="ThemeIcon" class="app-labels">
-    <input
-      type="checkbox"
-      id="ThemeIcon"
-      value="ThemeIcon"
-      bind:group={appFeatures}
-    />
-    Include dark/light/system theme icon</label
-  >
+	<label for="Navbar" class="app-labels">
+		<input type="checkbox" id="Navbar" value="NavBar" bind:group={appFeatures} />
+		Include navbar in app root +layout.svelte
+	</label>
+	<label for="ThemeIcon" class="app-labels">
+		<input type="checkbox" id="ThemeIcon" value="ThemeIcon" bind:group={appFeatures} />
+		Include dark/light/system theme icon
+	</label>
 
-  <div class="authentication-authorization">
-    <div class="authentication">
-      {#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', 'Exlude'] as auth (auth.slice(0, 4))}
-        <label>
-          <input
-            type="radio"
-            name="authentication"
-            value={auth}
-            checked={auth === 'token-based JWT'}
-          />
-          {auth}
-        </label>
-      {/each}
-    </div>
-    <div class="authorization">
-      {#each ['JSON Web Tokens JWT', 'API Keys', 'Bearer Tokens', 'Digest Authentication', 'Mutual TLS', 'Exclude'] as auth (auth.slice(0, 4))}
-        <label>
-          <input
-            type="radio"
-            name="authorization"
-            value={auth}
-            checked={auth === 'Bearer Tokens'}
-          />
-          {auth}
-        </label>
-      {/each}
-    </div>
-  </div>
+	<div class="authentication-authorization">
+		<div class="authentication">
+			{#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', 'Exlude'] as auth (auth.slice(0, 4))}
+				<label>
+					<input type="radio" name="authentication" value={auth} checked={auth === 'token-based JWT'} />
+					{auth}
+				</label>
+			{/each}
+		</div>
+		<div class="authorization">
+			{#each ['JSON Web Tokens JWT', 'API Keys', 'Bearer Tokens', 'Digest Authentication', 'Mutual TLS', 'Exclude'] as auth (auth.slice(0, 4))}
+				<label>
+					<input type="radio" name="authorization" value={auth} checked={auth === 'Bearer Tokens'} />
+					{auth}
+				</label>
+			{/each}
+		</div>
+	</div>
 {/snippet}
 
 {#snippet pageByPageMiddleColumn()}
-  <div class="cr-left-column">
-    {@render appIncludes()}
-    <div class="embellishments" aria-hidden={true}>
-      {#each ['CRInput', 'CRSpinner', 'CRActivity', 'CRTooltip', 'CRSummaryDetails'] as comp (comp)}
-        <div class="checkbox-item">
-          <label for={comp}
-            ><input
-              id={comp}
-              type="checkbox"
-              value={comp}
-              bind:group={crComponents}
-            />
-            {comp} component
-          </label>
-        </div>
-        <p
-          onclick={() => setVideoName(comp)}
-          onkeyup={() => setVideoName(comp)}
-          aria-hidden={true}
-        >
-          show {comp} in action
-        </p>
-      {/each}
-    </div>
-    <div class="buttons-row">
-      <button
-        id="createBtnId"
-        onclick={createCRUDSupport}
-        style="font-size: 14px !important;cursor:pointer;margin:0'"
-        disabled={buttonNotAllowed}
-        class:notallowed={buttonNotAllowed}
-        aria-hidden={true}
-      >
-        <span class:spinner={inAction}></span>
-        Create CRUD Support
-      </button>
-      <button onclick={closetheApp} class="button-close">close</button>
-    </div>
-  </div>
+	<div class="cr-left-column">
+		{@render appIncludes()}
+		<div class="embellishments" aria-hidden={true}>
+			{#each ['PhoneNumber', 'CheckboxGroup', 'RadioGroup', 'InputText', 'ModelsHandler'] as comp (comp)}
+				<div class="checkbox-item">
+					<label for={comp}>
+						<input id={comp} type="checkbox" value={comp} bind:group={crComponents} />
+						{comp} component
+					</label>
+				</div>
+				<p onclick={() => setVideo(comp)} onkeyup={() => setVideo(comp)} aria-hidden={true}>
+					show {comp} in action
+				</p>
+			{/each}
+		</div>
+		<div class="buttons-row">
+			<button
+				id="createBtnId"
+				onclick={createCRUDSupport}
+				style="font-size: 14px !important;cursor:pointer;margin:0'"
+				disabled={buttonNotAllowed}
+				class:notallowed={buttonNotAllowed}
+				aria-hidden={true}
+			>
+				<span class:spinner={inAction}></span>
+				Create CRUD Support
+			</button>
+			<button onclick={closetheApp} class="button-close">close</button>
+		</div>
+	</div>
 {/snippet}
 {#if isActive}
-  <div class="page-info">
-    {@render pagePurpose()}
-  </div>
+	<div class="page-info">
+		{@render pagePurpose()}
+	</div>
 {/if}
 <div id="crudUIBlockId" class="cr-main-grid">
-  <div class="application-settings">
-    {@render pageByPageMiddleColumn()}
-  </div>
-  <CRModelsHandler
-    {models}
-    bind:selectedModels
-    bind:isLoading
-    {userRoles}
-    appName='TestApp'
-  ></CRModelsHandler>
+	<div class="application-settings">
+		{@render pageByPageMiddleColumn()}
+	</div>
+	<ModelsHandler {models} bind:selectedModels bind:isLoading {userRoles} appName="TestApp"></ModelsHandler>
 </div>
 
 <style lang="scss">
-  .spinner {
-    display: inine-block;
-    width: 1em;
-    height: 1em;
-    border: 3px solid #a1c1eb;
-    border-top-color: #1b4891;
-    border-radius: 50%;
-    animation: spin 900ms linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .buttons-row {
-    display: grid;
-    grid-template-columns: 10rem 4rem;
-    gap: 1rem;
-    position: absolute;
-    top: 24rem;
-    left: 5rem;
-    #createBtnId {
-      display: flex;
-      display: inline-block;
-      outline: none;
-      border: 1px solid gray;
-      border-radius: 5px;
-      font-weight: 400;
-      color: var(--candidate-color);
-      background-color: var(--candidate-bg-color);
-      width: max-content;
-      padding: 2px 1rem 2px 1rem;
-      cursor: pointer;
-    }
-    .button-close {
-      display: inline-block;
-      outline: none;
-      border: 1px solid gray;
-      border-radius: 5px;
-      font-weight: 400;
-      color: var(--candidate-color);
-      background-color: var(--candidate-bg-color);
-      width: max-content;
-      padding: 2px 1rem 2px 1rem;
-      cursor: pointer;
-    }
-  }
-  .cr-main-grid {
-    position: relative;
-    display: grid;
-    grid-template-columns: 30rem 23rem;
-    column-gap: 1rem;
-    margin: 0 0 0 1rem;
-    width: max-content;
-    height: auto;
-    align-items: start;
-    opacity: 1;
-  }
-  .application-settings {
-    width: 30rem;
-    align-items: start;
-    height: 100%;
-  }
-  .cr-left-column {
-    @include container($caption: 'Application Settings', $caption-color: navy);
-    position: relative;
-    border: 1px solid gray;
-    border-radius: 8px;
-    height: 40.2rem;
-    width: 30rem;
-    padding: 1rem 0 0 0.7rem;
-    background-color: var(--panel-bg-color);
+	.spinner {
+		display: inine-block;
+		width: 1em;
+		height: 1em;
+		border: 3px solid #a1c1eb;
+		border-top-color: #1b4891;
+		border-radius: 50%;
+		animation: spin 900ms linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	.buttons-row {
+		display: grid;
+		grid-template-columns: 10rem 4rem;
+		gap: 1rem;
+		position: absolute;
+		top: 24rem;
+		left: 5rem;
+		#createBtnId {
+			display: flex;
+			display: inline-block;
+			outline: none;
+			border: 1px solid gray;
+			border-radius: 5px;
+			font-weight: 400;
+			color: var(--candidate-color);
+			background-color: var(--candidate-bg-color);
+			width: max-content;
+			padding: 2px 1rem 2px 1rem;
+			cursor: pointer;
+		}
+		.button-close {
+			display: inline-block;
+			outline: none;
+			border: 1px solid gray;
+			border-radius: 5px;
+			font-weight: 400;
+			color: var(--candidate-color);
+			background-color: var(--candidate-bg-color);
+			width: max-content;
+			padding: 2px 1rem 2px 1rem;
+			cursor: pointer;
+		}
+	}
+	.cr-main-grid {
+		position: relative;
+		display: grid;
+		grid-template-columns: 30rem 23rem;
+		column-gap: 1rem;
+		margin: 0 0 0 1rem;
+		width: max-content;
+		height: auto;
+		align-items: start;
+		opacity: 1;
+	}
+	.application-settings {
+		width: 30rem;
+		align-items: start;
+		height: 100%;
+	}
+	.cr-left-column {
+		@include container($caption: 'Application Settings', $caption-color: navy);
+		position: relative;
+		border: 1px solid gray;
+		border-radius: 8px;
+		height: 40.2rem;
+		width: 30rem;
+		padding: 1rem 0 0 0.7rem;
+		background-color: var(--panel-bg-color);
 
-    label {
-      display: block;
-      color: var(--candidate-color);
-      cursor: pointer;
-    }
-    div {
-      display: block;
-    }
-  }
+		label {
+			display: block;
+			color: var(--candidate-color);
+			cursor: pointer;
+		}
+		div {
+			display: block;
+		}
+	}
 
-  .embellishments {
-    @include container($caption: 'Include Components', $caption-color: navy);
-    background-color: var(--panel-bg-color);
+	.embellishments {
+		@include container($caption: 'Include Components', $caption-color: navy);
+		background-color: var(--panel-bg-color);
 
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(2em, auto) 7rem;
-    align-items: center;
-    width: 97.2%;
-    column-gap: 0.5rem;
-    row-gap: 0.1rem;
-    align-items: center;
-    padding: 8px 1rem;
-    border: 1px solid gray;
-    border-radius: 6px;
-    user-select: none;
-    .checkbox-item {
-      display: inline-block;
-      margin: 0;
-      padding: 0;
-      width: 13rem;
-    }
-    p {
-      display: inline-block;
-      margin: 0;
-      padding: 0;
-      color: gray;
-      opacity: 0.8;
-    }
-  }
-  .notallowed {
-    opacity: 0.3;
-    cursor: not-allowed !important;
-  }
-  .app-labels {
-    color: var(--checkbox-label-color);
-    margin: 3px 0 3px 1rem;
+		position: relative;
+		display: grid;
+		grid-template-columns: minmax(2em, auto) 7rem;
+		align-items: center;
+		width: 97.2%;
+		column-gap: 0.5rem;
+		row-gap: 0.1rem;
+		align-items: center;
+		padding: 8px 1rem;
+		border: 1px solid gray;
+		border-radius: 6px;
+		user-select: none;
+		.checkbox-item {
+			display: inline-block;
+			margin: 0;
+			padding: 0;
+			width: 13rem;
+		}
+		p {
+			display: inline-block;
+			margin: 0;
+			padding: 0;
+			color: gray;
+			opacity: 0.8;
+		}
+	}
+	.notallowed {
+		opacity: 0.3;
+		cursor: not-allowed !important;
+	}
+	.app-labels {
+		color: var(--checkbox-label-color);
+		margin: 3px 0 3px 1rem;
 
-    &:last-of-type {
-      margin-bottom: 1rem;
-    }
-  }
+		&:last-of-type {
+			margin-bottom: 1rem;
+		}
+	}
 
-  .authentication,
-  .authorization {
-    @include container(
-      $caption: 'Authentication',
-      $caption-color: navy,
-      $padding: 0.5rem 1rem,
-      $left: 1rem,
-      $width: max-content
-    );
-    label {
-      cursor: pointer;
-    }
-    margin: 0.5rem 0 1rem 0;
-  }
-  .authorization {
-    @include container($caption: 'Authorization', $left: 0.5rem);
-    width: 16rem;
-  }
-  .authentication-authorization {
-    display: grid !important;
-    grid-template-columns: 11rem 14rem;
-    column-gap: 0.5rem;
-  }
+	.authentication,
+	.authorization {
+		@include container(
+			$caption: 'Authentication',
+			$caption-color: navy,
+			$padding: 0.5rem 1rem,
+			$left: 1rem,
+			$width: max-content
+		);
+		label {
+			cursor: pointer;
+		}
+		margin: 0.5rem 0 1rem 0;
+	}
+	.authorization {
+		@include container($caption: 'Authorization', $left: 0.5rem);
+		width: 16rem;
+	}
+	.authentication-authorization {
+		display: grid !important;
+		grid-template-columns: 11rem 14rem;
+		column-gap: 0.5rem;
+	}
 
-  .page-info {
-    @include page-info();
-  }
-  dialog {
-    border: 1px solid var(--vscode-widget-border, #454545);
-    border-radius: 8px;
-    background: var(--vscode-editor-background, #1e1e1e);
-    padding: 0;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+	.page-info {
+		@include page-info();
+	}
+	dialog {
+		border: 1px solid var(--vscode-widget-border, #454545);
+		border-radius: 8px;
+		background: var(--vscode-editor-background, #1e1e1e);
+		padding: 0;
+		box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
 
-    /* Corner resize enabled */
-    resize: both;
-    overflow: auto;
+		/* Corner resize enabled */
+		resize: both;
+		overflow: auto;
 
-    /* Initial size limits */
-    width: auto;
-    height: auto;
-    min-width: 300px;
-    min-height: 200px;
-    max-width: 90vw;
-    max-height: 90vh;
-  }
+		/* Initial size limits */
+		width: auto;
+		height: auto;
+		min-width: 300px;
+		min-height: 200px;
+		max-width: 90vw;
+		max-height: 90vh;
+	}
 
-  dialog::backdrop {
-    background: rgba(0, 0, 0, 0.7);
-    backdrop-filter: blur(2px);
-  }
+	dialog::backdrop {
+		background: rgba(0, 0, 0, 0.7);
+		backdrop-filter: blur(2px);
+	}
 
-  .modal-content {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
+	.modal-content {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+	}
 
-  .modal-content video {
-    width: 100%;
-    height: 100%;
-    object-fit: contain; /* Keeps aspect ratio clean when resized */
-    display: block;
-  }
+	.modal-content video {
+		width: 100%;
+		height: 100%;
+		object-fit: contain; /* Keeps aspect ratio clean when resized */
+		display: block;
+	}
 
-  .close-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 10;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-    border: none;
-    border-radius: 50%;
-    width: 28px;
-    height: 28px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
+	.close-btn {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		z-index: 10;
+		background: rgba(0, 0, 0, 0.6);
+		color: #fff;
+		border: none;
+		border-radius: 50%;
+		width: 28px;
+		height: 28px;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick, onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { capitalize } from '$lib/utils';
+	import { capitalize, handleTryCatch } from '$lib/utils/helpers.browser';
 	// import { showConfirmation } from '$lib/utils';
 	import Tooltip from './CRReactiveTooltip.svelte';
 	import CRUserRolesSelect from './CRUserRolesSelect.svelte';
@@ -76,7 +76,7 @@
 				};
 			}
 		}
-		console.log('# of selectedModels',Object.keys(selectedModels).length)
+		console.log('# of selectedModels', Object.keys(selectedModels).length);
 	};
 	function fieldAttrsClass(field: Field) {
 		try {
@@ -103,47 +103,47 @@
 		}, 400);
 	}
 	function getUIField(fieldName: string) {
-		console.log('getUIField', modelName, fieldName, models[modelName].fields)
+		console.log('getUIField', modelName, fieldName, models[modelName].fields);
 		const fld = models[modelName].fields.find((field) => field.name === fieldName) as Field;
-		console.log('getUIField', fld)
+		console.log('getUIField', fld);
 		return fld;
 	}
 
 	// called from tooltipBlockEl tooltip when radio button fires change event
 	async function addFieldToModel(e: MouseEvent) {
 		// e.preventDefault()
-		const rb = e.target as HTMLInputElement
-		rbGroup = rb.value
+		const rb = e.target as HTMLInputElement;
+		rbGroup = rb.value;
 		console.log('addFieldToModel entry point', modelName, rbGroup);
 		try {
 			// killTimeout();
 			if (!hoveredEl || !tooltipBlockEl) {
-				console.log('no hoveredEl or tooltipBlockEl')
+				console.log('no hoveredEl or tooltipBlockEl');
 				return;
 			}
 			await tick();
-			if (rbGroup==='') {
-				console.log('no rbGroup')
+			if (rbGroup === '') {
+				console.log('no rbGroup');
 				return;
 			}
 
 			const fieldName = hoveredEl?.innerText as string;
-			console.log('addFieldToModel hoveredEl fieldName', hoveredEl, fieldName)
+			console.log('addFieldToModel hoveredEl fieldName', hoveredEl, fieldName);
 			const field = getUIField(fieldName);
-			console.log('addFieldToModel', modelName, field.name, field)
+			console.log('addFieldToModel', modelName, field.name, field);
 			if (field) {
 				// if (/password/i.test(field.name)) {
 				// 	field.name = 'password';
 				// }
 				if (rbGroup === includeAll) {
 					for (const m of extraModels) {
-						console.log('extraModel m',m, models[m])
+						console.log('extraModel m', m, models[m]);
 						if (!models[m]?.fields.includes(field)) {
 							models[m]?.fields.push(field);
 						}
 					}
 				} else {
-					console.log('models[rbGroup]', rbGroup, models[rbGroup])
+					console.log('models[rbGroup]', rbGroup, models[rbGroup]);
 					if (!models[rbGroup]?.fields.includes(field)) {
 						models[rbGroup]?.fields.push(field);
 					}
@@ -163,33 +163,33 @@
 			exportModels();
 		}
 	}
-	function isBetween(p:number, min:number, max:number){
-		return p>=min && p<=max
+	function isBetween(p: number, min: number, max: number) {
+		return p >= min && p <= max;
 	}
 
 	function isInside(e: MouseEvent) {
-		const r = fieldsRect as DOMRect	// as defined DOMRect | undefined
-		if(!r){
-			return true
+		const r = fieldsRect as DOMRect; // as defined DOMRect | undefined
+		if (!r) {
+			return true;
 		}
 		return isBetween(e.clientX, r.left, r.right) && isBetween(e.clientY, r.top, r.bottom);
 	}
 
-	function hideCopyFieldTooltip(e:MouseEvent){
-		console.log('hide tooltip');
-		// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
-		(tooltipBlockEl as HTMLDivElement).classList.add('hidden')
-	}
-	
+	// function hideCopyFieldTooltip(e: MouseEvent) {
+	// 	console.log('hide tooltip');
+	// 	// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
+	// 	(tooltipBlockEl as HTMLDivElement).classList.add('hidden');
+	// }
+
 	function showCopyFieldTooltip(e: MouseEvent) {
 		e.preventDefault();
 		if (!extraModelsSize || !isInside(e)) {
 			return;
 		}
 		// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
-		(tooltipBlockEl as HTMLDivElement).classList.add('hidden')
+		(tooltipBlockEl as HTMLDivElement).classList.add('hidden');
 		const el = e.target as HTMLElement;
-		
+
 		const dataset = (e.target as HTMLElement).dataset;
 		if (dataset.entry === 'false' && !/password/i.test(el.innerText)) {
 			return;
@@ -202,7 +202,7 @@
 				color: 'crimson',
 				backgroundColor: '#fff0f0',
 				border: '1px solid crimson',
-				padding:'1px 10px',
+				padding: '1px 10px',
 			});
 		} else {
 			// hoveredEl = (e.target as HTMLElement).firstElementChild as HTMLElement;
@@ -220,7 +220,7 @@
 
 	function toggleListeners(addOrRemove: boolean) {
 		if (!lastHoveredDetails) {
-			console.log('no lastHoveredDetails')
+			console.log('no lastHoveredDetails');
 			return;
 		}
 		// console.log('toggleListeners', addOrRemove);
@@ -237,10 +237,10 @@
 
 	// if details isOpen and extraModels defined add listeners for mouseenter/mouseleave
 	// for copy field tooltip to appeat over field names in details model block
-	async function handleContainerMouseOver(e: MouseEvent) {
+	async function handleContainerMouseOver(e: MouseEvent | ToggleEvent) {
 		e.preventDefault();
 		// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
-		(tooltipBlockEl as HTMLDivElement).classList.add('hidden')
+		(tooltipBlockEl as HTMLDivElement).classList.add('hidden');
 		if (!extraModelsSize) {
 			// console.log('handleContainerMouseOver exit no extraModels')
 			return;
@@ -260,7 +260,7 @@
 		}
 		await tick();
 		hoveredEl = target;
-		console.log('handleContainerMouseOver hoveredEl', hoveredEl.innerText.slice(0,50));
+		console.log('handleContainerMouseOver hoveredEl', hoveredEl.innerText.slice(0, 50));
 		// Find the closest details ancestor from the hover target
 		const details = target.closest('details');
 
@@ -268,13 +268,13 @@
 		if (details) {
 			if (details.open && details !== lastHoveredDetails) {
 				lastHoveredDetails = details;
-				console.log('set lastHoveredDetails', (lastHoveredDetails?.firstElementChild as HTMLElement).innerText)
+				console.log('set lastHoveredDetails', (lastHoveredDetails?.firstElementChild as HTMLElement).innerText);
 				toggleListeners(true);
 			}
 		} else {
 			// toggleListeners(false);
 			lastHoveredDetails = undefined; // Reset when hovering outside any details>
-			console.log('clear lastHoveredDetails')
+			console.log('clear lastHoveredDetails');
 		}
 	}
 
@@ -293,7 +293,7 @@
 		// e.preventDefault();	// will not toggle open/close if prevented
 		const det = e.currentTarget as HTMLDetailsElement;
 		const el = det.firstElementChild as HTMLElement;
-		console.log('det.open', det.open, el.innerText)
+		console.log('det.open', det.open, el.innerText);
 		// det.open = !det.open
 		await tick(); // give DOM time to toggle open/close state
 		let fldName = '';
@@ -310,7 +310,7 @@
 				modelName = det.innerText?.match(/^\S+/)?.[0] as string;
 				if (tooltipBlockEl) {
 					// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
-					(tooltipBlockEl as HTMLDivElement).classList.add('hidden')
+					(tooltipBlockEl as HTMLDivElement).classList.add('hidden');
 				}
 				await tick();
 				console.log('toggleDetails modelName set', modelName);
@@ -318,13 +318,13 @@
 				if (extraModels.has(modelName)) {
 					// <div holding all <sections with fieldNames with data-entry and data-extra boolean flags
 					fieldsRect = document.getElementById(modelName)?.getBoundingClientRect() as DOMRect;
-					console.log('toggleDetails fieldsRect', fieldsRect)
+					console.log('toggleDetails fieldsRect', fieldsRect);
 				}
 				await closeOtherDetails(det);
 				// isSummaryOpen = !isSummaryOpen;
 				// hovering is necessary only when newModels is not empty
 				if (!extraModelsSize) {
-					console.log('no extraModels no copyField tootip')
+					console.log('no extraModels no copyField tootip');
 					return;
 				}
 				await handleContainerMouseOver(e);
@@ -364,7 +364,7 @@
 				return;
 			}
 			// (tooltipBlockEl as HTMLDivElement).style.opacity = '0';
-			(tooltipBlockEl as HTMLDivElement).classList.add('hidden')
+			(tooltipBlockEl as HTMLDivElement).classList.add('hidden');
 		}
 
 		// console.log('[OrmThree] addNewModel', newModelNameCap);
@@ -493,13 +493,18 @@
 		// };
 	});
 </script>
+
 {#snippet tooltipBlock()}
 	<div>
 		{#each extraModels as model (model)}
-			<label><input type="radio" bind:group={rbGroup} value={model} onclick={addFieldToModel}/>{model}</label>
+			<label><input type="radio" bind:group={rbGroup} value={model} onclick={addFieldToModel} />{model}</label>
 		{/each}
 		{#if extraModelsSize >= 2}
-			<label><input type="radio" bind:group={rbGroup} value="All" onclick={addFieldToModel}/>{extraModelsSize === 2 ? 'Both' : 'All'}</label>
+			<label>
+				<input type="radio" bind:group={rbGroup} value="All" onclick={addFieldToModel} />{extraModelsSize === 2
+					? 'Both'
+					: 'All'}
+			</label>
 		{/if}
 	</div>
 {/snippet}
@@ -534,16 +539,24 @@
 			class="model-checkboxes"
 			onclick={exportModels}
 		/>
-		<details bind:this={details[ix]} ontoggle={toggleDetails} class="model-details" onfocus={() => {}}
-				onblur={() => {}}
-				role="presentation">
+		<details
+			bind:this={details[ix]}
+			ontoggle={toggleDetails}
+			class="model-details"
+			onfocus={() => {}}
+			onblur={() => {}}
+			role="presentation"
+		>
 			<summary class="cr-model-name">
 				{capitalize(modelName)}
 				{@render permissions(modelName)}
 			</summary>
 
 			<!-- <div id={modelName} class="cr-fields-column" onclick={removeExtraModelField} aria-hidden={true}> -->
-			<div id={modelName} class="cr-fields-column" onmouseover={handleContainerMouseOver}
+			<div
+				id={modelName}
+				class="cr-fields-column"
+				onmouseover={handleContainerMouseOver}
 				// onmouseout={handleContainerMouseOver}
 				onfocus={() => {}}
 				onblur={() => {}}
@@ -609,13 +622,15 @@
 		<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
 		<button onclick={addNewModel} disabled={!newModelName}>add</button><button
 			onclick={removeModel}
-			disabled={!newModelName}>remove</button
+			disabled={!newModelName}
 		>
+			remove
+		</button>
 	</div>
 </div>
 
 <!-- not for display just a showMessage utils with markup -->
-<Tooltip bind:this={tooltip}/>
+<Tooltip bind:this={tooltip} />
 
 <style lang="scss">
 	*,
