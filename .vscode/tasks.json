@@ -25,8 +25,26 @@
 				"panel": "shared",
 				"showReuseMessage": false,
 				"clear": true,
-				"close": false
+				"close": true
 			}
+		},
+		{
+			"label": "Build, Install & Reload Host",
+			"dependsOn": ["pnpm ix"],
+			"type": "shell",
+			"command": "echo ${input:reloadHost}",
+			"problemMatcher": [],
+			"presentation": {
+				"reveal": "never",
+				"close": true
+			}
+		}
+	],
+	"inputs": [
+		{
+			"id": "reloadHost",
+			"type": "command",
+			"command": "workbench.action.restartExtensionHost"
 		}
 	]
 }

@@ -45,7 +45,14 @@ declare global {
 	export type TEnum = Record<string, string>;
 	export type TEnums = Record<string, TEnum>;
 	export type TCallbackFunc = (() => void) | undefined;
-	export type TPaths = Record<string, vscode.Uri>;
+	export type TPaths = {
+		root: vscode.Uri;
+		env: vscode.Uri;
+		pending: vscode.Uri;
+		schema: vscode.Uri;
+		notVerified: vscode.Uri;
+		components: vscode.Uri;
+	};
 	export type DbParams = Record<string, string | number>;
 	export type DbEls = Record<string, HTMLElement | undefined>;
 

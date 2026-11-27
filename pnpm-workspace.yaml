@@ -11,3 +11,6 @@ permissions:
     skills: false
 packages:
   - 'src/webview-ui'
+catalog:
+  '@types/node': ^26.1.1
+  typescript: ^5.6.0

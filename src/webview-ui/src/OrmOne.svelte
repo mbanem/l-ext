@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	// import HoveringDetails from '$lib/components/HoverableDetails.svelte';
-	import ConfigRequired from '$lib/components/ConfignRequired.svelte';
+	import ConfigRequired from '$lib/components/ConfigRequired.svelte';
 	import Tooltip from '$lib/utils/reactive-tooltip';
 	import { anyMissing, sleep, sixHash } from '$lib/utils/helpers.browser';
 
@@ -37,7 +37,7 @@
 	// let follow = $state('') // dependencies | devDependencies
 	let useOnlyBuiltDependencies = $state(true); // Default: safe for most users
 	// let approvalPackages = $state<string[]>([]);
-	let progressPercents = $state(0);
+	let progressPercents = $state<number | null>(0);
 	let statusMessage = $state('Ready to install Prisma');
 	let isInstalling = $state(false);
 	let isOpen = $state(false);
@@ -138,6 +138,7 @@
 			useOnlyBuiltDependencies,
 			dbParams: JSON.stringify(db_),
 		});
+		vscode.postMessage({ command: 'approveAllBuildPackages' });
 	}
 
 	// function approvePackage(e: MouseEvent, pkg: string) {
@@ -234,18 +235,12 @@
 					break;
 
 				case 'prismaInstallStatus':
-					const result = msg.result as { stderr: string; error: string };
-					tooltip.show(
-						verifyDbParamsEl as HTMLButtonElement,
-						result.stderr + ', ' + JSON.stringify(result.error),
-						0,
-						'below',
-						{
-							color: 'darkred',
-							backgroundColor: '#fff0f0',
-							border: '1px solid crimson',
-						}
-					);
+					const result = msg.result as { stderr: string; error: string; stdout: string };
+					tooltip.show(verifyDbParamsEl as HTMLButtonElement, result.stderr || result.stdout, 0, 'below', {
+						color: 'darkred',
+						backgroundColor: '#fff0f0',
+						border: '1px solid crimson',
+					});
 					break;
 				case 'pending-found-editor-loaded=schema-env':
 					configRequired = true;
@@ -295,12 +290,7 @@
 					break;
 				case 'prismaProgress':
 					// Ensure we fallback gracefully if percent is missing
-					progressPercents =
-						typeof msg.percent === 'number'
-							? Math.round(msg.percent)
-							: progressPercents + 5 > 95
-								? 95
-								: progressPercents + 5;
+					progressPercents = typeof msg.percent === 'number' ? Math.round(msg.percent) : null;
 					statusMessage = msg.message || 'Installing packages...';
 					if (msg.rawLine) {
 						const rl = msg.rawLine;
@@ -326,42 +316,42 @@
 							progressMsg = rl.slice(10).trim();
 							progressCollector[m[0]].push(progressMsg);
 						}
-						// p[m[0]] = rl.trim()
-						// switch (m[0]) {
-						//   case 'Progress:':
-						//     progressLineEl.innerText = rl
-						//     break
-						//   case '.../node_modules/':
-						//     appendLine(nodeModulesEl, rl.slice(17))
-						//     break
-						//   case 'dependencies:':
-						//     follow = 'dependencies'
-						//     // depEl.innerText = 'dependencies'
-						//     break
-						//   case 'devDependencies:':
-						//     follow = 'devDependencies'
-						//     // devDepEl.innerText = 'devDependencies'
-						//     break
-						//   case '+ ':
-						//     if (follow === 'dependencies') {
-						//       appendLine(depEl, rl)
-						//     }
-						//     if (follow === 'devDependencies') {
-						//       appendLine(devDepEl, rl)
-						//     }
-						//     break
-						//   default:
-						//     if (follow) {
-						//       follow = ''
-						//     }
-						//     if (rl.includes('check')) {
-						//       appendLine(checkThisEl, rl)
-						//       checkThisEl.classList.remove('hidden')
-						//     } else {
-						//       appendLine(otherLinesEl, rl)
-						//     }
-						//     break
-						// }
+						p[m[0]] = rl.trim();
+						switch (m[0]) {
+							case 'Progress:':
+								progressLineEl.innerText = rl;
+								break;
+							case '.../node_modules/':
+								appendLine(nodeModulesEl, rl.slice(17));
+								break;
+							case 'dependencies:':
+								follow = 'dependencies';
+								// depEl.innerText = 'dependencies'
+								break;
+							case 'devDependencies:':
+								follow = 'devDependencies';
+								// devDepEl.innerText = 'devDependencies'
+								break;
+							case '+ ':
+								if (follow === 'dependencies') {
+									appendLine(depEl, rl);
+								}
+								if (follow === 'devDependencies') {
+									appendLine(devDepEl, rl);
+								}
+								break;
+							default:
+								if (follow) {
+									follow = '';
+								}
+								if (rl.includes('check')) {
+									appendLine(checkThisEl, rl);
+									checkThisEl.classList.remove('hidden');
+								} else {
+									appendLine(otherLinesEl, rl);
+								}
+								break;
+						}
 					}
 					break;
 				case 'prismaLog':
@@ -401,8 +391,10 @@
 				case 'openFilesInEditor':
 				case 'prismaMigrate':
 				case 'prismaGenerate':
+					currentTask = JSON.stringify(msg.message);
+					break;
 				case 'SwitchToModelsHandler':
-					currentTask = msg.message;
+					currentTask = 'switching to Model Handler';
 					break;
 
 				case 'prismaPartOneFailed':
@@ -532,8 +524,10 @@
 		});
 	}
 
-	function emptyField(k: string) {
-		return dbState.db[`${k}`] === '';
+	function emptyField(e: KeyboardEvent) {
+		// return dbState.db[`${k}`] === '';
+		const el = e.target as HTMLInputElement;
+		el.style.backgroundColor = el.value === '' ? '#f4cdcd' : '';
 	}
 	// TODO remove
 	const tasks = [
@@ -561,7 +555,7 @@
 		isInstalling = !isInstalling;
 		currentTask = tasks[ix++];
 
-		while (isInstalling && progressPercents < 100) {
+		while (isInstalling && progressPercents && progressPercents < 100) {
 			progressPercents++;
 
 			if (progressPercents % 10 === 0 && ix < tasks.length) {
@@ -578,7 +572,7 @@
 </script>
 
 <div class="main">
-	{#if isInstalling || progressPercents}
+	{#snippet messageContainer()}
 		<div class="message-container" class:installing={isInstalling}>
 			<p style="padding:0;margin:0;position:relative;">
 				<progress value={progressPercents} max="100" class="progress"></progress>
@@ -607,6 +601,9 @@
 				{/key}
 			</div>
 		</div>
+	{/snippet}
+	{#if isInstalling || progressPercents}
+		{@render messageContainer()}
 	{/if}
 
 	<div class="grid-container">
@@ -632,7 +629,7 @@
 					onmouseleave={() => {
 						tooltip.hide();
 					}}
-					disabled={dbParamsMissing}
+					disabled={dbParamsMissing || isInstalling}
 				>
 					<span class:spinner={isInstalling}></span>
 					Install Packages
@@ -645,7 +642,7 @@
 	<!-- Parameters for Creating Database -->
 	<div class="db-params-block" class:installing={isInstalling}>
 		<details bind:open={isOpen} style="position:relative;z-index:2;cursor:pointer;">
-			<summary class="summary">Parameters for Creating Database </summary>
+			<summary class="summary" class:hidden={isInstalling}>Parameters for Creating Database </summary>
 			<div class="dbname-block" class:progress-active={isInstalling || isOpen}>
 				{#each Object.entries(inputBoxes) as [k, v] (k)}
 					<label>
@@ -655,7 +652,7 @@
 							bind:value={dbState.db[k]}
 							bind:this={dbState.els[`${k}El`]}
 							onblur={markEmptyDbParamFields}
-							class:empty-field={emptyField(k)}
+							onkeyup={emptyField}
 						/>
 					</label>
 				{/each}
@@ -780,6 +777,8 @@ Package Manager e.g. pnpm.
 		position: relative;
 		width: 100vw;
 		height: 100vh;
+		margin: 0;
+		padding: 0;
 	}
 	.test-buttons-row {
 		position: absolute;
@@ -950,8 +949,10 @@ Package Manager e.g. pnpm.
 		}
 	}
 	.grid-container {
-		border: 1px solid blue;
-		position: relative;
+		position: absolute;
+		top: 0;
+		left: 1rem;
+		// position: relative;
 		// position: absolute;
 		// top: 1.3rem;
 		// left: 0;
@@ -959,6 +960,7 @@ Package Manager e.g. pnpm.
 		grid-template-columns: repeat(2, 40vw);
 		gap: 1rem;
 		margin-top: 4rem;
+		border: 4px solid yellow;
 
 		.left-column {
 			/* to make ConfigRequired out of document flow*/

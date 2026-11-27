@@ -140,6 +140,7 @@
 						appName = pload.appName;
 						videoUris = pload.videoUris;
 						console.log('[OrmThree] videoUris', pload.videoUris);
+						isLoading = false;
 						break;
 
 					case 'crudSuportDone':
@@ -300,7 +301,7 @@
 	<div class="application-settings">
 		{@render pageByPageMiddleColumn()}
 	</div>
-	<ModelsHandler {models} bind:selectedModels bind:isLoading {userRoles} appName="TestApp"></ModelsHandler>
+	<ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles appName="TestApp"></ModelsHandler>
 </div>
 
 <style lang="scss">

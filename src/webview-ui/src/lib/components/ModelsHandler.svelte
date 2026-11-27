@@ -23,7 +23,7 @@
 		models = $bindable({}),
 		selectedModels = $bindable({}),
 		isLoading = $bindable(false),
-		userRoles = [],
+		userRoles = $bindable([]),
 		appName,
 	}: TProps = $props();
 

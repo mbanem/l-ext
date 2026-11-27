@@ -27,16 +27,7 @@ const UI = {
 } as const;
 type UIType = (typeof UI)[keyof typeof UI];
 
-const primitiveTypes = new Set([
-	'string',
-	'number',
-	'boolean',
-	'Date',
-	'float',
-	'decimal',
-	'json',
-	'Role',
-]);
+const primitiveTypes = new Set(['string', 'number', 'boolean', 'Date', 'float', 'decimal', 'json', 'Role']);
 
 const orderedNames = new Set<string>([
 	'id',
@@ -81,16 +72,10 @@ const typeConversionMap: Record<string, string> = {
 	Bytes: 'Uint8Array',
 };
 
-const prismaTypeRegex = new RegExp(
-	`\\b(${Object.keys(typeConversionMap).join('|')})\\b`,
-	'g',
-);
+const prismaTypeRegex = new RegExp(`\\b(${Object.keys(typeConversionMap).join('|')})\\b`, 'g');
 
 function convertPrismaTypesToTS(line: string): string {
-	return line.replace(
-		prismaTypeRegex,
-		(prismaType) => typeConversionMap[prismaType],
-	);
+	return line.replace(prismaTypeRegex, (prismaType) => typeConversionMap[prismaType]);
 }
 
 /**
@@ -103,11 +88,7 @@ function isUICandidate(field: Field, models: Models): boolean {
 	if (models[name] || models[type] || isArray) {
 		return false;
 	}
-	if (
-		name.includes('@@') ||
-		(type === 'Date' && name === 'createdAt') ||
-		/hash|token/i.test(name)
-	) {
+	if (name.includes('@@') || (type === 'Date' && name === 'createdAt') || /hash|token/i.test(name)) {
 		return false;
 	}
 
@@ -134,9 +115,7 @@ async function sortModelsByOrdered(models: Models, kind: UIType = UI.all): Promi
 
 		let orderedFields: Field[] = [];
 		const leftoverFields: Field[] = [];
-		const currentModelsAllFields = new Map(
-			model.fields.map((f) => [f.name, f]),
-		);
+		const currentModelsAllFields = new Map(model.fields.map((f) => [f.name, f]));
 
 		if (kind === UI.ui || kind === UI.all) {
 			for (const key of orderedNames) {
@@ -165,9 +144,7 @@ async function sortModelsByOrdered(models: Models, kind: UIType = UI.all): Promi
 	}
 }
 
-export async function parsePrismaSchema(
-	schemaContent: string,
-): Promise<{ models: Models; enums: TEnums }> {
+export async function parsePrismaSchema(schemaContent: string): Promise<{ models: Models; enums: TEnums }> {
 	// Fresh objects per invocation prevent stale models when re-parsing updated schemas
 	const models: Models = {};
 	const enums = {} as TEnums;
@@ -226,6 +203,7 @@ export async function parsePrismaSchema(
 			}
 		}
 	} catch (err: unknown) {
+		// const msg = err instanceof Error ? err.message : String(err);
 		handleTryCatch(err, 'parsePrismaSchema');
 	}
 

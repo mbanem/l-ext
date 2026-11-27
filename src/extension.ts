@@ -4,22 +4,54 @@ import * as path from 'path';
 import { inspect } from 'util';
 import { displayWebview } from './webview.js';
 import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
+import { FC } from './webview-ui/src/lib/utils/FC.js';
 import { setupOrmOneMessageHandler } from './ormOne.js';
 
-export let paths: TPaths = {};
+export let paths: TPaths;
 let appName = ''; // set inside getWorkspaceRootUri func
 
 let panel: vscode.WebviewPanel | undefined = undefined;
 let wView: vscode.Webview | undefined = undefined;
 
+type TString = string | string[];
+type TUri = vscode.Uri | vscode.Uri[];
+type TFC = {
+	enabled: boolean;
+	fileNames: Set<string>;
+	uris: Set<vscode.Uri>;
+	files: (uris: TString | TUri) => void;
+	enableFiles: (enabled: boolean, uris: TString | TUri) => void;
+};
+
+// NOTE defined initially in ormOne that is looks like activated/deactivated
+// so those two variables get initialized and are not global but should be
+// let _isWizardEnabled = false;
+// export function getIsWizardEnabled() {
+// 	return _isWizardEnabled;
+// }
+// export function setIsWizardEnabled();
+// let _allowedFileNames = new Set<string>(); // e.g., 'schema.prisma' or '.env'
+// export function setAllowedFileNames(fileNames?: string[]): void {
+// 	if (fileNames) {
+// 		if (Array.isArray(fileNames)) {
+// 			for (const fileName of fileNames) {
+// 				_allowedFileNames.add(fileName);
+// 			}
+// 		} else {
+// 			_allowedFileNames.add(fileNames);
+// 		}
+// 	}
+// }
 const videoNames = ['PhoneNumber', 'InputText', 'CheckboxGroup', 'RadioGroup', 'ModelsHandler'];
 
 export const channel = vscode.window.createOutputChannel('CRUD Support');
-export const show = (msg: string | string[], chShow: boolean = false) => {
-	channel.appendLine(Array.isArray(msg) ? msg.join('\n') : msg);
-	// if (chShow) {
+export const show = (msg: string | string[], asline: boolean = true) => {
+	if (asline) {
+		channel.appendLine(Array.isArray(msg) ? msg.join('\n') : msg);
+	} else {
+		channel.append(Array.isArray(msg) ? msg.join('\n') : msg);
+	}
 	channel.show();
-	// }
 };
 export const error = (msg: string) => {
 	vscode.window.showErrorMessage(msg);
@@ -44,6 +76,27 @@ export async function isFolder(targetUri: vscode.Uri): Promise<boolean> {
 	} catch {}
 	return false;
 }
+
+export async function readFileContent(uri: vscode.Uri): Promise<string | null> {
+	try {
+		const fileBuffer = await vscode.workspace.fs.readFile(uri);
+		return Buffer.from(fileBuffer).toString('utf-8');
+	} catch {
+		return null;
+	}
+}
+
+export async function writeFileContent(uri: vscode.Uri, content: string): Promise<boolean> {
+	try {
+		const fileBuffer = Buffer.from(content, 'utf-8');
+		await vscode.workspace.fs.writeFile(uri, fileBuffer);
+		return true;
+	} catch (err) {
+		console.error(`Failed to write file to ${uri.toString()}`, err);
+		return false;
+	}
+}
+
 export function getVideoUris(context: vscode.ExtensionContext, videoNames: string[]): Record<string, string> {
 	const videoUris: Record<string, string> = {};
 
@@ -52,10 +105,11 @@ export function getVideoUris(context: vscode.ExtensionContext, videoNames: strin
 		const diskUri = vscode.Uri.joinPath(context.extensionUri, 'out', 'webview-assets', `${name}.mp4`);
 
 		const webviewUri = (wView as vscode.Webview).asWebviewUri(diskUri);
-		videoUris[`${name}Video`] = webviewUri.toString();
+		videoUris[`${name}`] = webviewUri.toString();
 	}
 	return videoUris;
 }
+
 export const sleep = async (ms: number) => {
 	return new Promise((resolve) => {
 		setTimeout(() => {
@@ -112,6 +166,7 @@ export class CommandResultTracker<TF extends boolean = false> implements TComman
 		};
 	}
 }
+
 export const waitForNewFile = async (filePath: string, timeoutMs: number): Promise<boolean> => {
 	const uri = vscode.Uri.file(filePath);
 
@@ -194,7 +249,6 @@ async function getWorkspaceRootUri(): Promise<vscode.Uri | undefined> {
 
 export async function activate(context: vscode.ExtensionContext) {
 	try {
-		console.log(`CRUD l-ext -- activated`);
 		show(`CRUD l-ext -- activated`);
 		// inDevelopmentMode = context.extensionMode === ExtensionMode.Development
 		if (panel) {
@@ -208,7 +262,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		// });
 		// context.subscriptions.push(taskEndListener);
 		// const taskListener = vscode.tasks.onDidEndTaskProcess(async (e) => {
-		// 	console.log('Task ended:', e.execution.task.name, 'code:', e.exitCode);
+		// 	show('Task ended:', e.execution.task.name, 'code:', e.exitCode);
 		// 	if (e.execution.task.name.includes('pnpm ix') && e.exitCode === 0) {
 		// 		await vscode.commands.executeCommand('workbench.action.closePanel');
 		// 	}
@@ -216,24 +270,25 @@ export async function activate(context: vscode.ExtensionContext) {
 		// context.subscriptions.push(taskListener);
 		context.subscriptions.push(
 			vscode.commands.registerCommand('l-ext.crudTest', async () => {
-				console.log('l-ext.crudTest REGISTERED');
+				show('l-ext.crudTest REGISTERED');
 				// reuse an existing panel
 				if (panel) {
-					console.log('[CRUD] Existing panel found');
+					show('[CRUD] Existing panel found');
 					panel.reveal(vscode.ViewColumn.One);
 					return;
 				}
-				console.log('[CRUD] Before getWorkspaceRootUri');
+				show('[CRUD] Before getWorkspaceRootUri');
 
 				const root = await getWorkspaceRootUri();
+				FC.initialize(root);
 
-				console.log('[CRUD] Root returned:', root?.fsPath ?? 'UNDEFINED');
+				show(`[CRUD] Root returned: ${root?.fsPath}`);
 
 				if (!root) {
-					console.log('[CRUD] Returning because root is undefined');
+					show('[CRUD] Returning because root is undefined');
 					return;
 				}
-				console.log(`Selected application root: ${root.fsPath}`);
+				show(`Selected application root: ${root.fsPath}`);
 
 				panel = vscode.window.createWebviewPanel(
 					'crCrudSupport', // Internal unique identifier string
@@ -255,12 +310,12 @@ export async function activate(context: vscode.ExtensionContext) {
 					}
 				);
 
-				console.log(`after createWebviewPanel`);
+				show(`after createWebviewPanel`);
 				wView = panel.webview;
-				console.log(`wView is null? ${wView === null}`);
+				show(`wView is null? ${wView === null}`);
 				// Register lifecycle immediately after creation
 				panel.onDidDispose(() => {
-					console.log('[extension] panel disposed, set panel = undefined');
+					show('[extension] panel disposed, set panel = undefined');
 					panel = undefined; // Safely clears the reference so it can be re-created later
 				});
 
@@ -273,7 +328,11 @@ export async function activate(context: vscode.ExtensionContext) {
 					components: vscode.Uri.joinPath(root, 'src', 'lib', 'components'),
 				} as TPaths;
 
-				console.log(`after paths? ${paths}`);
+				if (!paths) {
+					show(`could not assembly all the pathe`);
+					throw new Error('Failed to assembly all the paths');
+				}
+				show(`after paths? ${JSON.stringify(paths)}`);
 				// set initial page based on progression state
 				let initialpage = 'OrmThree';
 				if (
@@ -281,19 +340,18 @@ export async function activate(context: vscode.ExtensionContext) {
 					(await isFile(paths.pending)) ||
 					(await isFile(paths.notVerified))
 				) {
-					console.log('[ext] no schema or some pending exists');
+					show('[extension] no schema or some pending exists start with OrmOne');
 					initialpage = 'OrmOne' as PageKey;
 				}
 
 				if (!(await displayWebview(context, panel!, initialpage as PageKey)).success) {
-					console.log('[extension] closing displayWebview OrmOne return result.success false');
+					show('[extension] closing displayWebview OrmOne return result.success false');
 					return;
 				}
 
-				show(`before setupOrmOneMessageHandler`);
+				show(`[extension] before setupOrmOneMessageHandler`);
 
 				let res = await setupOrmOneMessageHandler(context, panel!, paths);
-				show(`[extension] setupOrmOneMessageHandler result ${res.success}`);
 				if (!res.success) {
 					show(`[extension] setupOrmOneMessageHandler failed, ${res.success}`);
 					return;
@@ -302,39 +360,39 @@ export async function activate(context: vscode.ExtensionContext) {
 				}
 
 				panel!.onDidDispose(() => {
-					console.log('[extension] panel disposed, set panel to undefined');
+					show('[extension] panel disposed, set panel to undefined');
 					panel = undefined;
 				});
 
 				const messageHandler = panel!.webview.onDidReceiveMessage(async (msg) => {
 					switch (msg.command) {
 						case 'ready':
-							console.log('[extension] OrmThree is waiting for "sendingModels"');
+							show('[extension] OrmThree is waiting for "sendingModels"');
 
 							// when OrmThree.html is ready it sends 'ready' command and we respond
 							// by sending prisma models and field strips
 							let schema = ''; // NOTE to set it to an empty string after parsing is done
 							try {
-								console.log('[extension] reading schema.prisma');
-								schema = fs.readFileSync(paths.schema, 'utf-8');
+								show('[extension] reading schema.prisma');
+								schema = (await readFileContent(paths.schema)) as string;
 								if (!schema) {
-									console.log('[extension] cannot read schema.prisma');
+									show('[extension] cannot read schema.prisma');
 									vscode.window.showInformationMessage(`${paths.schema} not found, cannot continue`);
 									panel!.dispose();
 								} else {
-									console.log('[extension] schema.prisma read length is', schema.length);
+									show(`[extension] schema.prisma read length is ${schema.length}`);
 								}
 							} catch (err) {
 								const msg = err instanceof Error ? err.message : String(err);
-								console.log(`[extension] reading schema.prisma err ${msg}`);
+								show(`[extension] reading schema.prisma err ${msg}`);
 							}
 							try {
-								console.log('[extension] calling parsePrismaSchema');
+								show('[extension] calling parsePrismaSchema');
 								const { models, enums } = await parsePrismaSchema(schema);
-								console.log('[extension] models.lebgth?', Object.keys(models).length);
-								console.log('[extension] postMessage "sendingModels" stringified');
+								show(`[extension] models.lebgth? ${Object.keys(models).length}`);
+								show('[extension] postMessage "sendingModels" stringified');
 								const videoUris = getVideoUris(context, videoNames);
-								console.log('[ext] post videoUris', videoUris);
+								show(`[extension] post videoUris', ${JSON.stringify(videoUris, null, 2)}`);
 								panel!.webview.postMessage({
 									command: 'sendingModels',
 									payload: JSON.stringify({
@@ -346,14 +404,17 @@ export async function activate(context: vscode.ExtensionContext) {
 								});
 							} catch (err: unknown) {
 								const msg = err instanceof Error ? err.message : String(err);
-								console.log('[extension] parsePrismaSchema err', msg);
+								show(`[extension] parsePrismaSchema err ${msg}`);
 							}
 
 							schema = ''; // free up memory by clearing schema string after parsing
 							break;
-
+						case 'showinfo':
+							show(`showifo extension.ts got a message`);
+							show(`showinfo ${msg.message}}`);
+							break;
 						case 'close':
-							console.log('[extension]  extension is closing, panel!.dispose()');
+							show('[extension]  extension is closing, panel!.dispose()');
 							messageHandler.dispose();
 							panel!.dispose();
 							break;
@@ -363,7 +424,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		);
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
-		console.log('Extension failed to activate. Check output logs.');
+		show('Extension failed to activate. Check output logs. ${msg}');
 	}
 }
 export function deactivate() {}
