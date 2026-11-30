@@ -114,7 +114,6 @@
 		selectedModels = {};
 		await tick();
 		for (const modelName of cbGroup) {
-			// console.log('loop', modelName);
 			const routeInput = modelWrapperEl?.querySelector(`#route${modelName}`) as HTMLInputElement;
 			const routeName = routeInput?.value ?? modelName.toLowerCase();
 			const permissions = models[modelName]?.permissions as string;
@@ -126,9 +125,6 @@
 				};
 			}
 		}
-		// for (const [k, v] of Object.entries(selectedModels)) {
-		// 	console.log(k, v);
-		// }
 	};
 
 	function fieldAttrsClass(field: Field) {

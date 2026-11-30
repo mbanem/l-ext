@@ -63,7 +63,7 @@
 						}
 						vscode.postMessage({
 							command: 'showinfo',
-							message: 'App.svelte showPage ${key} requested',
+							message: `[app.svelte] App.svelte showPage ${key} requested`,
 						});
 						break;
 					case 'prismaInitDone':

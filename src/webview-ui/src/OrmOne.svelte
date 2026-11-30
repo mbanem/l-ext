@@ -610,7 +610,7 @@
 		<div class="test-buttons-row">
 			<button onclick={installing}>toggle isInstalling</button>
 			<button onclick={() => (paramsAreValid = !paramsAreValid)}>toggle paramsAreValid</button>
-			<button onclick={() => (configRequired = !configRequired)}>toggle confog required</button>
+			<button onclick={() => (configRequired = !configRequired)}>toggle config required</button>
 		</div>
 		<div class="left-column">
 			{#if configRequired}
@@ -1136,6 +1136,8 @@ Package Manager e.g. pnpm.
 				padding: 0;
 				margin: 0;
 				color: var(--candidate-color);
+			}
+			input {
 			}
 			// button {
 			//   margin-left: 1rem;

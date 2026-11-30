@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
-import * as fs from 'fs';
+// import * as fs from 'fs';
 import * as path from 'path';
 import { inspect } from 'util';
 import { displayWebview } from './webview.js';
-import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
+// import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
 import { FC } from './webview-ui/src/lib/utils/FC.js';
 import { setupOrmOneMessageHandler } from './ormOne.js';
 
@@ -42,6 +42,12 @@ type TFC = {
 // 		}
 // 	}
 // }
+let models: Models | undefined = undefined;
+let enums: TEnums | undefined = undefined;
+export function holdModelsAndEums(arg_models: Models, arg_enums: TEnums) {
+	models = arg_models;
+	enums = arg_enums;
+}
 const videoNames = ['PhoneNumber', 'InputText', 'CheckboxGroup', 'RadioGroup', 'ModelsHandler'];
 
 export const channel = vscode.window.createOutputChannel('CRUD Support');
@@ -279,7 +285,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				}
 				show('[CRUD] Before getWorkspaceRootUri');
 
-				const root = await getWorkspaceRootUri();
+				const root = (await getWorkspaceRootUri()) as vscode.Uri;
 				FC.initialize(root);
 
 				show(`[CRUD] Root returned: ${root?.fsPath}`);
@@ -371,28 +377,34 @@ export async function activate(context: vscode.ExtensionContext) {
 
 							// when OrmThree.html is ready it sends 'ready' command and we respond
 							// by sending prisma models and field strips
-							let schema = ''; // NOTE to set it to an empty string after parsing is done
+							// let schema = ''; // NOTE to set it to an empty string after parsing is done
+							// try {
+							// 	show('[extension] reading schema.prisma');
+							// 	schema = (await readFileContent(paths.schema)) as string;
+							// 	if (!schema) {
+							// 		show('[extension] cannot read schema.prisma');
+							// 		vscode.window.showInformationMessage(`${paths.schema} not found, cannot continue`);
+							// 		panel!.dispose();
+							// 	} else {
+							// 		show(`[extension] schema.prisma read length is ${schema.length}`);
+							// 	}
+							// } catch (err) {
+							// 	const msg = err instanceof Error ? err.message : String(err);
+							// 	show(`[extension] reading schema.prisma err ${msg}`);
+							// }
 							try {
-								show('[extension] reading schema.prisma');
-								schema = (await readFileContent(paths.schema)) as string;
-								if (!schema) {
-									show('[extension] cannot read schema.prisma');
-									vscode.window.showInformationMessage(`${paths.schema} not found, cannot continue`);
-									panel!.dispose();
-								} else {
-									show(`[extension] schema.prisma read length is ${schema.length}`);
-								}
-							} catch (err) {
-								const msg = err instanceof Error ? err.message : String(err);
-								show(`[extension] reading schema.prisma err ${msg}`);
-							}
-							try {
-								show('[extension] calling parsePrismaSchema');
-								const { models, enums } = await parsePrismaSchema(schema);
-								show(`[extension] models.lebgth? ${Object.keys(models).length}`);
-								show('[extension] postMessage "sendingModels" stringified');
+								// show('[extension] calling parsePrismaSchema');
+								// const { models, enums } = await parsePrismaSchema(schema);
+								// show(`[extension] models.lebgth? ${Object.keys(models).length}`);
+								// show('[extension] postMessage "sendingModels" stringified');
+								// show(`[extension] post videoUris', ${JSON.stringify(videoUris, null, 2)}`);
+
+								// ormOne olready verified and parsed schema waiting to call to them
+
 								const videoUris = getVideoUris(context, videoNames);
-								show(`[extension] post videoUris', ${JSON.stringify(videoUris, null, 2)}`);
+								if (models === undefined) {
+									throw new Error('[extension] no models and enums are available from ormOne');
+								}
 								panel!.webview.postMessage({
 									command: 'sendingModels',
 									payload: JSON.stringify({
@@ -407,10 +419,10 @@ export async function activate(context: vscode.ExtensionContext) {
 								show(`[extension] parsePrismaSchema err ${msg}`);
 							}
 
-							schema = ''; // free up memory by clearing schema string after parsing
+							// schema = ''; // free up memory by clearing schema string after parsing
 							break;
 						case 'showinfo':
-							show(`showifo extension.ts got a message`);
+							show(`[extension] showinfo got a message`);
 							show(`showinfo ${msg.message}}`);
 							break;
 						case 'close':
