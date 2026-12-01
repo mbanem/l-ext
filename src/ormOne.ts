@@ -1049,20 +1049,21 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 	}
 	result.setSuccess(true);
 	try {
-		// NOTE when splitting a pane with schema.prismsa duplicate schema.prisma
+		// NOTE when splitting a pane with schema.prismsa a duplicate schema.prisma
 		// document is created, and when closing it onDidCloseDocument or
-		// onDidSaveTextDocument could fire or user unrelated document so prevent that
+		// onDidSaveTextDocument could fire or even on unrelated user's  document so prevent that
 		FC.enabled = false;
-		// 1. Open schema.prisma in ViewColumn.One (the same group as your Webview).
-		// This pushes your Webview into a background tab in the top tab bar.
+		// 1. Open schema.prisma in ViewColumn.One (the same group as the Webview panel).
+		// This pushes Webview into a background tab in the top tab bar.
 		show(`[ormOne] openSchemaEnv schema.prisma`);
 		const schemaDoc = await vscode.workspace.openTextDocument(paths.schema);
-		//show(schemaDoc.getText())
+
 		await vscode.window.showTextDocument(schemaDoc, {
 			viewColumn: vscode.ViewColumn.Beside,
 			preserveFocus: false,
 			preview: false, // Keeps schema.prisma pinned as a permanent tab
 		});
+
 		show(`[ormOne] openSchemaEnv split editor down`);
 		// 2. Split the editor downwards to create a bottom pane
 		await vscode.commands.executeCommand('workbench.action.splitEditorDown');
@@ -1078,14 +1079,14 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 
 		show(`[ormOne] openSchemaEnv close others`);
 		// 4. splitting an editor keeps another copy of the same file in new window
-		// close others acting only on this window so others is splitted file
+		// close others acting only on this window so others is a splitted file
 		await vscode.commands.executeCommand('workbench.action.closeOtherEditors');
 
-		show(`[ormOne] openSchemaEnv scroll to DATABASE_URL`);
+		show(`[ormOne] openSchemaEnv scroll to DATABASE_URL string`);
 		// 5. Scroll directly to the DATABASE_URL line so it is centered in the thin pane
 		const text = envDoc.getText();
 		//show(text)
-		const matchIndex = text.indexOf('DATABASE_URL');
+		const matchIndex = text.indexOf('DATABASE_URL'); // get line index to scroll there
 		if (matchIndex !== -1) {
 			//show(`DATABASE_URL index ${matchIndex}`)
 			const pos = envDoc.positionAt(matchIndex);
@@ -1094,12 +1095,29 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 			show(`conuld not find DATABASE_URL in .env`);
 		}
 
-		show(`[ormOne] openSchemaEnv shrink .env pane`);
 		// 6. Shrink the bottom (.env) pane height to its minimum (~3-4 lines)
 		for (let i = 0; i < 3; i++) {
 			await vscode.commands.executeCommand('workbench.action.decreaseViewHeight');
 		}
 		await scrollToBottom(envEditor);
+
+		show(`[ormOne] squize OrmOne panel for more stacked schema/env space`);
+		// squise ormOne panel width to make more room for schema and env panes
+		for (let i = 0; i < 6; i++) {
+			await vscode.commands.executeCommand('workbench.action.decreaseViewWidth');
+		}
+
+		show(`[ormOne] OrmOne.svelte panel to get narrower`);
+		// TODO I had the code to set focus on PANEL not on document
+		// and a code to shrink it 6 times as Edito has no ability to set itssize
+		// but I lost the code and do not remeber how I did it, so CA please help here
+		show(`[ormOne] focus OrmOne panel`);
+		activePanel?.reveal(vscode.ViewColumn.One, false);
+
+		show(`[ormOne] narrow OrmOne panel`);
+		for (let i = 0; i < 6; i++) {
+			await vscode.commands.executeCommand('workbench.action.decreaseViewWidth');
+		}
 		// 7. Return focus back up to schema.prisma
 		await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
 	} catch (err: unknown) {

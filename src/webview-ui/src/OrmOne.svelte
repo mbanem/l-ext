@@ -569,6 +569,11 @@
 			await sleep(100);
 		}
 	}
+	$effect(() => {
+		if (cbGroup.includes('Role') && !cbGroup.includes('Database')) {
+			cbGroup = cbGroup.filter((item) => item !== 'Role');
+		}
+	});
 </script>
 
 <div class="main">
@@ -645,7 +650,7 @@
 			<summary class="summary" class:hidden={isInstalling}>Parameters for Creating Database </summary>
 			<div class="dbname-block" class:progress-active={isInstalling || isOpen}>
 				{#each Object.entries(inputBoxes) as [k, v] (k)}
-					<label>
+					<label style="padding:0;margin:0;">
 						{v[0]}
 						<input
 							type={v[1]}
@@ -656,22 +661,14 @@
 						/>
 					</label>
 				{/each}
-				<div class="button-wrapper">
+				<div style="width:95%;padding:0;margin:0;">
 					{#if existingDbParts && !paramsAreValid}
 						{@render shouldDeleteDbObjects()}
 					{/if}
-
-					<!-- <button
-            class="toggle-status-button"
-            disabled={!validationMessage}
-            style="padding:6px 0.6rem;text-align:center;color:sienna;"
-          >
-            Toggle Status
-          </button> -->
 					<button
 						bind:this={verifyDbParamsEl}
 						onclick={verifyDbParamsWithPostgres}
-						style="position:relative;margin:5px 0 0 0;width:98%;padding:6px 0.5rem;text-align:center;color:sienna"
+						style="position:relative;margin:5px 0 0 0;width:18rem;padding:6px 0;text-align:center;color:sienna"
 					>
 						Verify Params with Postgres
 					</button>
@@ -742,33 +739,40 @@ Package Manager e.g. pnpm.
 {/if}
 
 {#snippet shouldDeleteDbObjects()}
-	<div class="db-params-status">
-		{#each arrDBParamsStatus as line (sixHash())}
-			{@const part = line.split(/\s+/)[0].trim() || ''}
-			{#if line.includes('already exists')}
-				<label for={part} style="padding:0;margin:0;cursor:pointer;">
-					<input
-						id={part}
-						type="checkbox"
-						value={part}
-						name="cbGroup"
-						disabled={part === 'Role' && !cbGroup.includes('Database')}
-						style="display:inline-block;padding:0;margin:0;"
-						bind:group={cbGroup}
-					/>
-					<p style="display:inine-block;padding:0;margin:0;">{line}</p>
-				</label>
-			{/if}
-			<!-- <br /> -->
-		{/each}
-		<button
-			onclick={dropSelected}
-			style:color={cbGroup.length === 0 ? 'gray' : 'skyblue'}
-			style="margin-left:8rem;"
-			disabled={cbGroup.length === 0}
-		>
-			drop selected
-		</button>
+	<div class="button-wrapper">
+		<div class="db-params-status">
+			<div class="ob-object-to-delete">
+				{#each arrDBParamsStatus as line (sixHash())}
+					{@const part = line.split(/\s+/)[0].trim() || ''}
+					{#if line.includes('already exists')}
+						<label
+							for={part}
+							style="display:flex; align-items:center; width:90%; font-size:14px; padding:0; margin:5px 0 0 5px; gap:8px;"
+						>
+							<input
+								id={part}
+								type="checkbox"
+								value={part}
+								name="cbGroup"
+								disabled={part === 'Role' && !cbGroup.includes('Database')}
+								style="height:14px; width:14px; margin:0; flex-shrink:0;"
+								bind:group={cbGroup}
+							/>
+							<span>{line}</span>
+						</label>
+					{/if}
+					<!-- <br /> -->
+				{/each}
+			</div>
+			<button
+				onclick={dropSelected}
+				style:color={cbGroup.length === 0 ? 'gray' : 'skyblue'}
+				style="margin-left:8rem;"
+				disabled={cbGroup.length === 0}
+			>
+				drop selected
+			</button>
+		</div>
 	</div>
 {/snippet}
 
@@ -1018,7 +1022,7 @@ Package Manager e.g. pnpm.
 	.dbname-block {
 		display: none;
 		position: absolute;
-		top: 2rem;
+		top: 1rem;
 		left: 0;
 		@include container($caption: 'Database Parameters');
 		border: 1px solid gray;
@@ -1119,48 +1123,30 @@ Package Manager e.g. pnpm.
 	// }
 	.button-wrapper {
 		position: relative;
-		// display: inline-block;
+		display: inline-block;
+		padding: 0;
+		margin: 0;
+		width: 19rem;
 		.db-params-status {
-			@include container($caption: 'Delete Selected DB Objacts', $border: 2px solid gray, $padding: 0.5rem 1rem);
 			position: absolute;
-			left: 0;
-			bottom: 100%;
+			left: -1rem;
+			top: -2rem;
+			@include container($caption: 'Delete Selected DB Objacts', $border: 2px solid lightgray, $padding: 0.5rem 1rem);
+			padding: 0.5rem;
+			width: 100%;
+			margin: 0;
 			margin-bottom: 8px;
 			font-size: 14px;
-			// color: var(--candidate-color);
-			// background-color: var(--candidate-bg-color);
-			p,
-			input,
-			span {
-				display: inline-block;
-				padding: 0;
-				margin: 0;
-				color: var(--candidate-color);
+			cursor: pointer;
+			.db-object-to-delete {
+				display: inline-flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 5px;
+				justify-content: flex-start;
 			}
-			input {
-			}
-			// button {
-			//   margin-left: 1rem;
-			// }
 		}
 	}
-
-	// .db-params-status{
-	//   @include container($caption: 'Delete Selected DB Objects');
-	//   position: absolute;
-	//   left: 0;
-	//   bottom: 100%; /* Align bottom edge of container to top edge of button */
-	//   margin-bottom: 8px; /* Spacing above button */
-	//   width: max-content;
-	//   // padding: 0.5rem 1rem;
-	//   font-size: 12px;
-	//   white-space: nowrap;
-	//   z-index: 10;
-	//   p{
-	//     padding:0 !important;
-	//     margin:0 !important;
-	//   }
-	// }
 	.current-task {
 		display: flex;
 		align-items: center;
