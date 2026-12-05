@@ -6,9 +6,9 @@
 	"plugins": ["./src/webview-ui/node_modules/prettier-plugin-svelte/plugin.js"],
 	"overrides": [
 		{
-			"files": "*.svelte",
+			"files": ["*.css", "*.scss"],
 			"options": {
-				"parser": "svelte"
+				"singleQuote": false
 			}
 		}
 	]

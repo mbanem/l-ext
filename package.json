@@ -37,7 +37,7 @@
 		"build": "pnpm compile && pnpm build:webview",
 		"vscode:prepublish": "pnpm build",
 		"package": "vsce package --no-dependencies",
-		"ix": "pnpm run package && VERSION=$(jq -r '.version' package.json) && code --install-extension l-ext-${VERSION}.vsix --force"
+		"ix": "clear; pnpm run package && VERSION=$(jq -r '.version' package.json) && code --install-extension l-ext-${VERSION}.vsix --force"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.0",

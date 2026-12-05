@@ -730,26 +730,34 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 	});
 	for (const addPackages of [['prepare'], ['add', '-D', ...allowBuildFlags, ...devPackages], ['add', ...packages]]) {
 		const pkgsType = addPackages[1] === '-D' ? 'devDependencies' : 'dependencies';
-		show(`[ormOne] installPackages loop ${pkgsType}`);
+		if (addPackages[0] !== 'prepare') {
+			webview.postMessage({
+				command: 'prismaCategory',
+				category: pkgsType,
+				numberOfPackages: addPackages.length,
+			});
+			show(`[ormOne] installPackages loop ${pkgsType} ${addPackages.length}`);
+		}
 		result.command = `installing ${addPackages[2]}`;
-		show(`[ormOne] command ${JSON.stringify(addPackages, null, 2)}`);
+		// TODO see if it is of ny use as it list cpmmand add -D all package names
+		// to be installed not the action output of that process
 		result = await runCommandStream('pnpm', [...addPackages], {
 			// IMPORTANT: Child processes require a native OS string path, not a vscode.Uri
 			cwd: paths.root.fsPath,
 			timeoutMs: 10 * 60 * 1000,
 			onProgress: (p) => {
 				show(`[ormOne] installPackages onProgress ${p.rawLine}`);
-				let computedPercent = p.percent || '';
-				if (typeof computedPercent !== 'number' || isNaN(computedPercent)) {
-					computedPercent = ''; // Safe fallback progress indicator
-				}
+				// let computedPercent = p.percent || '';
+				// if (typeof computedPercent !== 'number' || isNaN(computedPercent)) {
+				// 	computedPercent = ''; // Safe fallback progress indicator
+				// }
 				webview.postMessage({
 					command: 'prismaProgress',
-					percent: computedPercent,
+					// percent: computedPercent,
 					message: p.done ? 'Finalizing package installation...' : `Installing ${pkgsType} packages...`,
 					rawLine: p.rawLine,
 				});
-				show(`[ormOne] onProgress % ${computedPercent} ${p.rawLine}`);
+				show(`[ormOne] onProgress ${p.rawLine}`);
 			},
 			onStdout: (text) => {
 				// show(`[ormOne] installPackages onStdout ${text}`);
@@ -880,12 +888,10 @@ async function getDbParamsStatus(db: DbParams): Promise<CommandResultTracker<boo
 		await client.connect();
 
 		const roleCheck = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [db.owner]);
-		result.stdout +=
-			`\nRole ${db.owner} ` + (roleCheck.rowCount === 0 ? (validCount++, 'can be created') : 'already exists');
+		result.stdout += `\nRole ${db.owner} ` + (roleCheck.rowCount === 0 ? (validCount++, 'can be created') : 'exists');
 
 		const dbCheck = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [db.name]);
-		result.stdout +=
-			`\nDatabase ${db.name} ` + (dbCheck.rowCount === 0 ? (validCount++, 'can be created') : 'already exists');
+		result.stdout += `\nDatabase ${db.name} ` + (dbCheck.rowCount === 0 ? (validCount++, 'can be created') : 'exists');
 
 		await client.end();
 		if (validCount === 3) {

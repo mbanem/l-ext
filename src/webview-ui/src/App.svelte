@@ -14,15 +14,20 @@
 		OrmThree: () => import('./OrmThree.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
+	let isInstalling = $state(false);
 	// The single source of truth is just the current active page key
 	let key = $state<PageKey>('OrmOne');
 	let theme = $state<Theme>('light');
 	let togglePageInfo = $state<TCallbackFunc>();
 
-	function triggerPageInfo() {
+	function aboutPage() {
 		togglePageInfo?.();
 	}
-
+	// let aboutPageEl: HTMLButtonElement;
+	function aboutPageDisabled(installing: boolean) {
+		isInstalling = installing;
+		// aboutPageEl.focus;
+	}
 	function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';
 		applyTheme(theme);
@@ -61,10 +66,10 @@
 						if (page in pages) {
 							key = page;
 						}
-						vscode.postMessage({
-							command: 'showinfo',
-							message: `[app.svelte] App.svelte showPage ${key} requested`,
-						});
+						// vscode.postMessage({
+						// 	command: 'showinfo',
+						// 	message: `[app.svelte] App.svelte showPage ${key} requested`,
+						// });
 						break;
 					case 'prismaInitDone':
 						key = 'OrmThree';
@@ -81,6 +86,12 @@
 			window.removeEventListener('message', handler);
 		};
 	});
+	function closeTheApp() {
+		vscode.postMessage({
+			command: 'close',
+			payload: 'close the extension',
+		});
+	}
 </script>
 
 <!-- extension send message 'showPage' of name = msg.page
@@ -92,12 +103,18 @@ so no page would be rendered
 -->
 
 <nav>
-	<span class="toggle-info-page" onclick={triggerPageInfo} role="presentation">About This {key} Page </span>
-	<span class="toggle-info-page" onclick={() => (key = 'OrmOne')} role="presentation">OrmOne </span>
-	<span class="toggle-info-page" onclick={() => (key = 'OrmThree')} role="presentation">OrmThree </span>
-	<p onclick={toggleTheme} role="presentation">
+	<button class="button" onclick={aboutPage} disabled={isInstalling}>
+		About This {key} Page
+	</button>
+
+	<!-- Only this first right-side item gets margin-left: auto -->
+	<button class="button push-right" onclick={closeTheApp}>
+		{isInstalling ? 'cancel' : 'close'}
+	</button>
+
+	<button class="icon-btn" onclick={toggleTheme} aria-label="Toggle theme">
 		<span class="icon">{getIcon(theme)}</span>
-	</p>
+	</button>
 </nav>
 
 <div class="main">
@@ -105,7 +122,7 @@ so no page would be rendered
 		<div>Loading page...</div>
 	{:then module}
 		<!-- Svelte 5 renders the dynamic constructor out of the default export -->
-		<module.default bind:pageInfo={togglePageInfo} />
+		<module.default bind:pageInfo={togglePageInfo} {aboutPageDisabled} />
 	{:catch error}
 		<div>Error: {error.message || String(error)}</div>
 	{/await}
@@ -113,61 +130,52 @@ so no page would be rendered
 
 <style lang="scss">
 	nav {
-		position: static;
-		top: 0;
-		left: 0;
 		display: flex;
-		gap: 10px;
-		justify-content: flex-start;
 		align-items: center;
-		width: 100vw;
+		justify-content: flex-start;
+		gap: 10px;
+		width: 100%;
 		height: 1.9rem;
-		padding: 0;
-		margin: 0;
-		font-size: 13px !important;
+		padding: 0 0.75rem;
+		box-sizing: border-box;
+		font-size: 13px;
 		color: var(--cr-text);
 		background-color: var(--bg);
-		span {
-			display: inline-block;
+
+		.push-right {
+			margin-left: auto;
+		}
+
+		.button {
+			@include button();
+		}
+
+		.icon-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			padding: 2px 6px;
 			border: 1px solid gray;
 			border-radius: 4px;
-			width: max-content;
-			padding: 0 6px !important;
-		}
-		p {
-			margin-left: auto;
-			display: inline-block;
-			outline: none;
-			background-color: var(--tab-bg);
-			z-index: 100;
-			span.icon {
-				display: inline-block;
-				padding: 0;
-				margin: 0;
-				margin-right: 1rem;
-				font-size: 12px;
-				outline: none;
-				background-color: var(--icon-bg);
-				cursor: pointer;
-				& > * {
-					display: inline-block;
-				}
-			}
+			background-color: var(--icon-bg);
+			color: inherit;
+			font-size: 12px;
+			cursor: pointer;
 		}
 	}
 
-	.toggle-info-page {
-		display: inline-block;
-		width: max-content;
-		padding: 0;
-		margin: 0;
-		color: var(--cr-text);
-		background-color: var(--bg);
-		cursor: pointer;
-		&:hover {
-			color: var(--hover-button);
-		}
-	}
+	// .toggle-info-page {
+	// 	display: inline-block;
+	// 	width: max-content;
+	// 	padding: 0;
+	// 	margin: 0;
+	// 	color: var(--cr-text);
+	// 	background-color: var(--bg);
+	// 	cursor: pointer;
+	// 	&:hover {
+	// 		color: var(--hover-button);
+	// 	}
+	// }
 	.main {
 		position: relative;
 		width: 100vw;
