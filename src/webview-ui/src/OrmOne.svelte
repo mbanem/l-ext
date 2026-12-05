@@ -23,16 +23,10 @@
 	setContainer(container);
 
 	type TProps = {
-		pageInfo: TCallbackFunc;
 		aboutPageDisabled: (tf: boolean) => void;
 	};
-	let { pageInfo = $bindable(), aboutPageDisabled }: TProps = $props();
+	let { aboutPageDisabled }: TProps = $props();
 	let isActive = $state(false);
-
-	function handlePageInfo() {
-		isActive = isActive ? false : true;
-	}
-	pageInfo = handlePageInfo as TCallbackFunc;
 
 	const prismaInitialized = 'Prisma ORM initialized.';
 	const LIST_NAMES = ['devDependencies', 'dependencies', 'Prisma ORM', 'node_modules'] as const;
@@ -625,39 +619,6 @@
 		<p>You can start installtion'</p>
 	</div>
 </div>
-
-{#snippet pagePurpose()}
-	<pre>
-    
-This page is shown as the Prisma ORM is not installed in this app.
-You can proceed with the installation or close the extension and
-do the installation yourself.
-
-<span>In the screen First Part</span>
-
-Hovering over 'Install Packages' button will check whether DB 
-parameters are specified and warn to do it if not so enter
-  - database name
-  - role name as a database owner
-  - role's password for connecting and handling database
-  - optional server name (default is localhost)
-  - optional communication port (default is 5432)
-In order to interact with DB a admin credentials are necessary
-	- Database Role (Admin Name with create privileges)
-	- Database Role Password
-
-Selecting 'Verify Params with Postgres' will  visit Postgres
-and find about existence of the Role and DB names and
-		- if not found the istallation can continue
-		- if found if ofers to select which objects should be
-		  dropped. Is drop is selected the server will ask for
-			confirmation before droppping selected objects and
-			a message of the outcome will be shown.
-At this moment selecting 'Install Packahes' will start with
-installation and non-dropped objects will remain in function. 
-
-  </pre>
-{/snippet}
 
 {#if isActive}
 	<div class="page-info" style="position:absolute;top:5px;left:0;z-index:200;">
