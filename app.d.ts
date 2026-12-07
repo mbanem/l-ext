@@ -11,6 +11,8 @@ declare global {
 		times(callback: (index: number) => void): void;
 	}
 	var log: typeof console.log;
+
+	type TAppSettings = Record<string, boolean>;
 	type SvelteMap<K, V> = SvelteMap_<K, V>;
 	export { SvelteMap_ as SvelteMap };
 	export type Field = {
@@ -28,6 +30,7 @@ declare global {
 		attrs?: string[];
 		permissions?: string;
 	};
+	export type TAppSettings = Record<string, boolean>;
 	export type RouteName = string;
 	export type ModelName = string;
 	export type EnumName = string;
@@ -50,6 +53,7 @@ declare global {
 		env: vscode.Uri;
 		pending: vscode.Uri;
 		schema: vscode.Uri;
+		migrations: vscode.Uri;
 		notVerified: vscode.Uri;
 		components: vscode.Uri;
 	};

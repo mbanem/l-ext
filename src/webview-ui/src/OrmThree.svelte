@@ -5,14 +5,11 @@
 	import ModelsHandler from '$lib/components/ModelsHandler.svelte';
 
 	type TProps = {
-		pageInfo: TCallbackFunc;
+		toggleInstalling: (tf: boolean) => void;
 	};
-	let { pageInfo = $bindable() }: TProps = $props();
+	let { toggleInstalling }: TProps = $props();
 	let isActive = $state(false);
-	function handlePageInfo() {
-		isActive = isActive ? false : true;
-	}
-	pageInfo = handlePageInfo as TCallbackFunc;
+
 	console.log('[OrmThree] entry point');
 
 	let videoUris = $state<Record<string, string>>({});
@@ -66,6 +63,7 @@
 	let userRoles = $state<string[]>([]);
 	// // what components users want to include in newnly generated pages
 	let crComponents: string[] = $state(['CRInput', 'CRSpinner', 'CRActivity', 'CRTooltip', 'CRSummaryDetails']);
+	let gcrComponents = $derived.by(() => ({ crComponents }));
 
 	// what authentication/authorization to implement should be optional?
 	let appFeatures: string[] = $state([]);
@@ -101,9 +99,10 @@
 			return;
 		}
 		inAction = true;
+		toggleInstalling(inAction);
 		const el = e.target as HTMLDivElement;
 		el.style.cursor = 'none';
-		let payload = JSON.stringify(getPayload());
+		let payload = getPayload();
 		vscode.postMessage({
 			command: 'CreateCrudSupport',
 			payload: payload,
@@ -121,6 +120,7 @@
 	) as boolean;
 
 	onMount(() => {
+		toggleInstalling(false);
 		try {
 			console.log('[OrmThree] postMessage "ready" to extension');
 			vscode.postMessage({
@@ -133,13 +133,13 @@
 				//        console.log('[OrmThree] got message', msg.command)
 				switch (msg.command) {
 					case 'sendingModels':
-						const pload = $state.snapshot(JSON.parse(msg.payload));
-						console.log('[OrmThree] getting models', pload.models);
-						models = pload.models;
-						userRoles = Object.keys(Object.values(pload.enums)[0] as TEnum).filter(Boolean);
-						appName = pload.appName;
-						videoUris = pload.videoUris;
-						console.log('[OrmThree] videoUris', pload.videoUris);
+						const payload = msg.payload;
+						console.log('[OrmThree] getting models', payload.models);
+						models = payload.models;
+						userRoles = Object.keys(Object.values(payload.enums)[0] as TEnum).filter(Boolean);
+						appName = payload.appName;
+						videoUris = payload.videoUris;
+						console.log('[OrmThree] videoUris', payload.videoUris);
 						isLoading = false;
 						break;
 
@@ -271,9 +271,7 @@
 						{comp} component
 					</label>
 				</div>
-				<p onclick={() => setVideo(comp)} onkeyup={() => setVideo(comp)} aria-hidden={true}>
-					show {comp} in action
-				</p>
+				<p onclick={() => setVideo(comp)} onkeyup={() => setVideo(comp)} aria-hidden={true}>show in action</p>
 			{/each}
 		</div>
 		<div class="buttons-row">
@@ -290,6 +288,7 @@
 			</button>
 			<button onclick={closetheApp} class="button-close">close</button>
 		</div>
+		<p>crComponents {JSON.stringify(gcrComponents)}</p>
 	</div>
 {/snippet}
 {#if isActive}

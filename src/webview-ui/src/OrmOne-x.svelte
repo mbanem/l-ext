@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	// import HoveringDetails from '$lib/components/HoverableDetails.svelte';
-	import ConfigRequired from '$lib/components/ConfigRequired.svelte';
+	import ConfigRequired from './ConfigDialog.svelte';
 	import Tooltip from '$lib/utils/reactive-tooltip';
 	import { anyMissing, sleep, sixHash } from '$lib/utils/helpers.browser';
 
@@ -88,16 +88,9 @@
 	// let pEl: HTMLParagraphElement
 	// begin of parsing progress rawLine for kind ot output
 	// what does this page do handler
-	type TProps = {
-		pageInfo: TCallbackFunc;
-	};
-	let { pageInfo = $bindable() }: TProps = $props();
+
 	let isActive = $state(false);
 
-	function handlePageInfo() {
-		isActive = isActive ? false : true;
-	}
-	pageInfo = handlePageInfo as TCallbackFunc;
 	// end of what does this page do handler
 
 	// const inputStyle = `
@@ -136,7 +129,7 @@
 		vscode.postMessage({
 			command: 'installPrisma',
 			useOnlyBuiltDependencies,
-			dbParams: JSON.stringify(db_),
+			dbParams: db_,
 		});
 		vscode.postMessage({ command: 'approveAllBuildPackages' });
 	}
@@ -189,7 +182,7 @@
 		// })
 		vscode.postMessage({
 			command: 'checkDbParams',
-			dbParams: JSON.stringify(db_),
+			dbParams: db_,
 		});
 	}
 	// function appendLine(el: HTMLDetailsElement, line: string) {
@@ -520,7 +513,7 @@
 		vscode.postMessage({
 			command: 'dropDbObjects',
 			dropSelected: toDrop,
-			dbParams: JSON.stringify(db_),
+			dbParams: db_,
 		});
 	}
 
@@ -774,7 +767,7 @@ Package Manager e.g. pnpm.
 <style lang="scss">
 	.main {
 		position: relative;
-		width: 100vw;
+		width: 100%;
 		height: 100vh;
 		margin: 0;
 		padding: 0;

@@ -28,13 +28,13 @@
 	}: TProps = $props();
 
 	type TTimer = ReturnType<typeof setTimeout>;
-	let cbGroup = $state<string[]>([]);
+	let cbGroup = $state<string[]>(['User']);
+	let gcbGroup = $derived.by(() => ({ cbGroup }));
 	let rbGroup = $state('');
 	let openModelName = $state<string | null>(null);
 	let timer: TTimer;
 
 	let tooltipBlockEl = $state<HTMLDivElement>();
-	let emptyModel: Model = { fields: [], attrs: [] };
 	let includeAll = 'All';
 	let newModelName = $state('');
 	let extraModels = new SvelteSet<string>();
@@ -71,23 +71,11 @@
 	// }
 
 	export const modelsPermissions = (modelName: string, model: Model) => {
-		console.log('ModelHandler.svelte modelsPermissions called', modelName, model.permissions);
-		// 	modelName,
-		// 	model.permissions,
-		// 	cbGroup
-		// );
 		if (model.permissions) {
-			if (!selectedModels.has(modelName)) {
-				selectedModels.set(modelName, model);
-			}
+			if (!cbGroup.includes(modelName)) cbGroup = [...cbGroup, modelName];
 		} else {
-			selectedModels.delete(modelName);
+			cbGroup = cbGroup.filter((n) => n !== modelName);
 		}
-		// if (models[modelName]) {
-		// 	models[modelName].permissions = model.permissions;
-		// }
-		const cb = modelWrapperEl?.querySelector(`input[type=checkbox][value=${modelName}]`) as HTMLInputElement;
-		cb.checked = model.permissions !== '';
 	};
 	export const exportModels = async (e?: Event) => {
 		if (e?.type === 'click') {
@@ -96,15 +84,11 @@
 			const modelName = cb.value;
 			let model: Model;
 			if ((model = models[modelName] as Model)) {
-				// console.log('model found', model, model.permissions);
 				if (!model.permissions) {
+					cbGroup = cbGroup.filter((n) => n !== modelName); // ← instead of cb.checked = false
 					await tick();
-					cb.checked = false;
-					await tick();
-					if (userRolesEls[modelName]) {
-						// console.log('calling openRolesSelector', userRolesEls[modelName].openRolesSelector);
-						userRolesEls[modelName].openRolesSelector(modelName);
-					}
+					if (userRolesEls[modelName]) userRolesEls[modelName].openRolesSelector(modelName);
+					return;
 				}
 			}
 			await tick();
@@ -196,11 +180,16 @@
 		if (e) {
 			e.preventDefault();
 			if (e instanceof KeyboardEvent && e.key !== 'Enter') return;
-			if (tooltipBlockEl) tooltipBlockEl.style.opacity = '0';
+			// if tooltip element is bound
+			if (tooltipBlockEl) {
+				tooltipBlockEl.style.opacity = '0';
+			}
 		}
 
 		const capName = capitalize(newModelName);
-		if (!capName) return;
+		if (!capName) {
+			return;
+		}
 
 		if (models[capName]) {
 			showInputMessage(alreadyDefined);
@@ -209,10 +198,7 @@
 		await tick();
 
 		extraModels.add(capName);
-		models = {
-			...models,
-			[capName]: emptyModel,
-		};
+		models = { ...models, [capName]: { fields: [], attrs: [] } };
 
 		newModelName = '';
 		if (Object.keys(selectedModels).length > 0) {
@@ -321,7 +307,9 @@
 		} finally {
 			rbGroup = '';
 			if (target) target.checked = false;
-			if (Object.keys(selectedModels).length > 0) exportModels();
+			if (Object.keys(selectedModels).length > 0) {
+				exportModels();
+			}
 		}
 	}
 
@@ -384,8 +372,7 @@
 	<ModelPermissions bind:this={userRolesEls[modelName]} {userRoles} bind:models {modelName} {modelsPermissions} />
 {/snippet}
 
-{#snippet summaryDetailsModel(modelName: string, _: number)}
-	{@const modely = models[modelName] as Model}
+{#snippet summaryDetailsModel(modelName: string, model: Model)}
 	<div style="position:relative;">
 		<input
 			type="text"
@@ -429,7 +416,7 @@
 				{#if extraModels.has(modelName)}
 					<p class:remove-field={openModelName === modelName}>click field name to remove</p>
 				{/if}
-				{#each modely.fields as field (field.name)}
+				{#each model.fields as field (field.name)}
 					{@const attrClass = fieldAttrsClass(field)}
 					<section
 						// style:cursor={noCopyAllowed ? 'not-allowed !important' : 'pointer'}
@@ -448,7 +435,7 @@
 				{/each}
 			</div>
 			<div>
-				{#each modely.attrs as attr (attr)}
+				{#each model.attrs as attr (attr)}
 					<p class="cr-model-attr">{attr}</p>
 				{/each}
 			</div>
@@ -458,9 +445,10 @@
 
 {#snippet summaryDetailsModels()}
 	<div bind:this={modelWrapperEl} class="model-wrapper">
-		{#each Object.entries(models) as [modelName], ix (modelName)}
-			{@render summaryDetailsModel(modelName, ix)}
+		{#each Object.entries(models) as [modelName, model] (modelName)}
+			{@render summaryDetailsModel(modelName, model)}
 		{/each}
+		<p>cbGroup {JSON.stringify(gcbGroup)}</p>
 	</div>
 {/snippet}
 

@@ -38,16 +38,74 @@ export const sixHash = () => {
 	return a.toString(36).slice(-3) + b.toString(36).slice(-3);
 };
 
-export const vscode =
-	// @ts-expect-error
-	typeof acquireVsCodeApi !== 'undefined'
-		? // @ts-expect-error
-			acquireVsCodeApi()
-		: {
-				postMessage: (msg: any) => {
-					console.log(`[DEV] ${msg.command} in progress...`);
-					setTimeout(() => {
-						console.log(`${msg.command} is done`, msg.payload ?? 'with no payload');
-					}, 3000);
-				},
-			};
+// export const vscode =
+// 	// @ts-expect-error
+// 	typeof acquireVsCodeApi !== 'undefined'
+// 		? // @ts-expect-error
+// 			acquireVsCodeApi()
+// 		: {
+// 				postMessage: (msg: any) => {
+// 					console.log(`[DEV] ${msg.command} in progress...`);
+// 					setTimeout(() => {
+// 						console.log(`${msg.command} is done`, msg.payload ?? 'with no payload');
+// 					}, 3000);
+// 				},
+// 			};
+// src/webview-ui/src/lib/utils/helpers.browser.ts
+
+type VsCodeApi = {
+	postMessage(msg: any): void;
+	getState(): any;
+	setState(state: any): void;
+};
+
+// We cache the API instance to prevent the "acquireVsCodeApi can only be called once" error
+// during Vite HMR or multiple imports.
+let cachedApi: VsCodeApi | null = null;
+
+export function getVSCodeApi(): VsCodeApi {
+	if (cachedApi) {
+		return cachedApi;
+	}
+
+	// @ts-expect-error - acquireVsCodeApi is injected globally by VSCode
+	if (typeof acquireVsCodeApi !== 'undefined') {
+		// @ts-expect-error
+		cachedApi = acquireVsCodeApi();
+	} else {
+		// --- BROWSER MOCK ENVIRONMENT ---
+		cachedApi = {
+			postMessage: (msg: any) => {
+				console.log(`[DEV Mock] ➡️ Sending to extension:`, msg);
+
+				// Simulate the extension processing the request and replying
+				setTimeout(() => {
+					console.log(`[DEV Mock] ⬅️ Extension replied to: ${msg.command}`);
+
+					// Dispatch a 'message' event so your Svelte components
+					// can actually test their window.addEventListener('message') logic!
+					window.dispatchEvent(
+						new MessageEvent('message', {
+							data: {
+								command: `${msg.command}_response`,
+								payload: `Mock data for ${msg.command}`,
+							},
+						})
+					);
+				}, 500);
+			},
+			getState: () => {
+				console.log('[DEV Mock] getState() called');
+				return null; // Or return some mock state object
+			},
+			setState: (state: any) => {
+				console.log('[DEV Mock] setState() called with:', state);
+			},
+		};
+	}
+
+	return cachedApi as VsCodeApi;
+}
+
+// Export the instance directly for easy importing
+export const vscode = getVSCodeApi();

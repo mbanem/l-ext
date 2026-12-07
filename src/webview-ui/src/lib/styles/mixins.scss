@@ -55,8 +55,26 @@
 	background-color: skyblue;
 }
 
-@mixin bordered {
-	border: 2px solid blue;
+@mixin border-big(
+	$border: 1px solid lightgray,
+	$border-radius: 5px,
+	$padding: 2rem 3rem,
+	$color: var(--candidate-color),
+	$background-color: var(--candidate-bg-color),
+	$font-size: 165x,
+	$line-height: 2em,
+	$width: 70vw,
+	$margin: 2rem auto
+) {
+	border: $border;
+	border-radius: $border-radius;
+	padding: $padding;
+	color: $color;
+	background-color: $background-color;
+	font-size: $font-size;
+	line-height: $line-height;
+	width: $width;
+	margin: $margin;
 }
 
 @mixin border($padding: 0) {

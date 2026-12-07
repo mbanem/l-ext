@@ -3,6 +3,28 @@
 	font-family: var(--vscode-font-family);
 	color: var(--vscode-editor-foreground);
 	background: var(--vscode-editor-background);
+	--cr-text: #111;
+	--attr-id: #008000;
+}
+
+html {
+	height: 100%;
+}
+
+body {
+	width: 100%;
+	min-height: 100%;
+	margin: 0;
+	background-color: var(--bg);
+	color: var(--cr-text);
+}
+
+#app {
+	width: 100%;
+	min-height: 100%;
+	margin: 0;
+	background-color: var(--bg);
+	color: var(--cr-text);
 }
 
 :root[data-cr-theme="light"] {

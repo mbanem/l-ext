@@ -78,6 +78,7 @@
 		}
 		console.log('# of selectedModels', Object.keys(selectedModels).length);
 	};
+
 	function fieldAttrsClass(field: Field) {
 		try {
 			return nuiRegex.test(field.attrs as string) ? 'attr-id' : '';

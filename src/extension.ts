@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { inspect } from 'util';
 import { displayWebview } from './webview.js';
-// import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
+import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
 import { FC } from './webview-ui/src/lib/utils/FC.js';
 import { setupOrmOneMessageHandler } from './ormOne.js';
 
@@ -204,6 +204,14 @@ export const waitForNewFile = async (filePath: string, timeoutMs: number): Promi
 		});
 	});
 };
+const APP_SETTINGS_KEY = 'CRUD_Settings';
+function getAppSettings(context: vscode.ExtensionContext): Record<string, unknown> {
+	const result: Record<string, unknown> = {};
+	for (const key of context.globalState.keys()) {
+		result[key] = context.globalState.get(key);
+	}
+	return result;
+}
 
 async function getWorkspaceRootUri(): Promise<vscode.Uri | undefined> {
 	const folders = vscode.workspace.workspaceFolders;
@@ -260,20 +268,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		if (panel) {
 			context.subscriptions.push(panel);
 		}
-		// const taskEndListener = vscode.tasks.onDidEndTask(async (e) => {
-		// 	show(`onDidEndTask fired: "${e.execution.task.name}"`);
-		// 	if (e.execution.task.name === 'pnpm ix') {
-		// 		await vscode.commands.executeCommand('workbench.action.closePanel');
-		// 	}
-		// });
-		// context.subscriptions.push(taskEndListener);
-		// const taskListener = vscode.tasks.onDidEndTaskProcess(async (e) => {
-		// 	show('Task ended:', e.execution.task.name, 'code:', e.exitCode);
-		// 	if (e.execution.task.name.includes('pnpm ix') && e.exitCode === 0) {
-		// 		await vscode.commands.executeCommand('workbench.action.closePanel');
-		// 	}
-		// });
-		// context.subscriptions.push(taskListener);
+
 		context.subscriptions.push(
 			vscode.commands.registerCommand('l-ext.crudTest', async () => {
 				show('l-ext.crudTest REGISTERED');
@@ -283,18 +278,14 @@ export async function activate(context: vscode.ExtensionContext) {
 					panel.reveal(vscode.ViewColumn.One);
 					return;
 				}
-				show('[CRUD] Before getWorkspaceRootUri');
 
 				const root = (await getWorkspaceRootUri()) as vscode.Uri;
 				FC.initialize(root);
-
-				show(`[CRUD] Root returned: ${root?.fsPath}`);
 
 				if (!root) {
 					show('[CRUD] Returning because root is undefined');
 					return;
 				}
-				show(`Selected application root: ${root.fsPath}`);
 
 				panel = vscode.window.createWebviewPanel(
 					'crCrudSupport', // Internal unique identifier string
@@ -316,12 +307,9 @@ export async function activate(context: vscode.ExtensionContext) {
 					}
 				);
 
-				show(`after createWebviewPanel`);
 				wView = panel.webview;
-				show(`wView is null? ${wView === null}`);
 				// Register lifecycle immediately after creation
 				panel.onDidDispose(() => {
-					show('[extension] panel disposed, set panel = undefined');
 					panel = undefined; // Safely clears the reference so it can be re-created later
 				});
 
@@ -330,36 +318,43 @@ export async function activate(context: vscode.ExtensionContext) {
 					env: vscode.Uri.joinPath(root, '.env'),
 					pending: vscode.Uri.joinPath(root, 'prisma', 'installORMPartTwoPending.txt'),
 					schema: vscode.Uri.joinPath(root, 'prisma', 'schema.prisma'),
+					migrations: vscode.Uri.joinPath(root, 'prisma', 'migrations'),
 					notVerified: vscode.Uri.joinPath(root, 'prisma', 'pendingSchemaVerification.txt'),
 					components: vscode.Uri.joinPath(root, 'src', 'lib', 'components'),
 				} as TPaths;
 
 				if (!paths) {
-					show(`could not assembly all the pathe`);
 					throw new Error('Failed to assembly all the paths');
 				}
-				show(`after paths? ${JSON.stringify(paths)}`);
+
+				// const migr = await isFolder(paths.migrations);
+				// show(`Before initial page migrations found? ${migr}`);
 				// set initial page based on progression state
-				let initialpage = 'OrmThree';
+				let initialPage = 'OrmOne' as PageKey;
 				if (
 					(paths.schema && !(await isFile(paths.schema))) ||
 					(await isFile(paths.pending)) ||
 					(await isFile(paths.notVerified))
 				) {
 					show('[extension] no schema or some pending exists start with OrmOne');
-					initialpage = 'OrmOne' as PageKey;
+				} else if (await isFolder(paths.migrations)) {
+					initialPage = 'OrmThree';
 				}
 
-				if (!(await displayWebview(context, panel!, initialpage as PageKey)).success) {
-					show('[extension] closing displayWebview OrmOne return result.success false');
+				show(`Initial page is ${initialPage}`);
+				// if /prisma/schema.prisma  and /prisma/migrations
+				// call for OrmThree
+
+				if (!(await displayWebview(context, panel!, initialPage as PageKey)).success) {
+					// show('[extension] closing displayWebview OrmOne return result.success false');
 					return;
 				}
 
-				show(`[extension] before setupOrmOneMessageHandler`);
+				// show(`[extension] before setupOrmOneMessageHandler`);
 
 				let res = await setupOrmOneMessageHandler(context, panel!, paths);
 				if (!res.success) {
-					show(`[extension] setupOrmOneMessageHandler failed, ${res.success}`);
+					// show(`[extension] setupOrmOneMessageHandler failed, ${res.success}`);
 					return;
 				} else {
 					show(`[extension] setupOrmOneMessageHandler succeeded, ${res.success}`);
@@ -372,47 +367,52 @@ export async function activate(context: vscode.ExtensionContext) {
 
 				const messageHandler = panel!.webview.onDidReceiveMessage(async (msg) => {
 					switch (msg.command) {
+						case 'updateSettings': {
+							const current = getAppSettings(context);
+							const updated = { ...current, ...msg.settings };
+							await context.globalState.update(APP_SETTINGS_KEY, updated);
+							if (msg.return) {
+								panel!.webview.postMessage({
+									command: 'CRUD_Settings',
+									settings: updated,
+								});
+							}
+							break;
+						}
+						case 'resetAllSettings': {
+							await context.globalState.update(APP_SETTINGS_KEY, undefined);
+							await context.globalState.update(APP_SETTINGS_KEY, msg.settings);
+							break;
+						}
 						case 'ready':
+							let schema = ''; // cleare aftrer parsing
 							show('[extension] OrmThree is waiting for "sendingModels"');
 
-							// when OrmThree.html is ready it sends 'ready' command and we respond
-							// by sending prisma models and field strips
-							// let schema = ''; // NOTE to set it to an empty string after parsing is done
-							// try {
-							// 	show('[extension] reading schema.prisma');
-							// 	schema = (await readFileContent(paths.schema)) as string;
-							// 	if (!schema) {
-							// 		show('[extension] cannot read schema.prisma');
-							// 		vscode.window.showInformationMessage(`${paths.schema} not found, cannot continue`);
-							// 		panel!.dispose();
-							// 	} else {
-							// 		show(`[extension] schema.prisma read length is ${schema.length}`);
-							// 	}
-							// } catch (err) {
-							// 	const msg = err instanceof Error ? err.message : String(err);
-							// 	show(`[extension] reading schema.prisma err ${msg}`);
-							// }
+							// if ormOne was not in progress then models are undefined
+							// and has to be parsed
 							try {
-								// show('[extension] calling parsePrismaSchema');
-								// const { models, enums } = await parsePrismaSchema(schema);
-								// show(`[extension] models.lebgth? ${Object.keys(models).length}`);
-								// show('[extension] postMessage "sendingModels" stringified');
-								// show(`[extension] post videoUris', ${JSON.stringify(videoUris, null, 2)}`);
-
-								// ormOne olready verified and parsed schema waiting to call to them
+								show('[extension] reading schema.prisma');
+								schema = (await readFileContent(paths.schema)) as string;
+								if (!schema) {
+									show('[extension] cannot read schema.prisma');
+									vscode.window.showInformationMessage(`${paths.schema} not found, cannot continue`);
+									panel!.dispose();
+								}
+								show('[extension] calling parsePrismaSchema');
+								const { models, enums } = await parsePrismaSchema(schema);
+								if (!models || Object.keys(models).length === 0) {
+									throw new Error('parsePrismaSchema feiled');
+								}
 
 								const videoUris = getVideoUris(context, videoNames);
-								if (models === undefined) {
-									throw new Error('[extension] no models and enums are available from ormOne');
-								}
 								panel!.webview.postMessage({
 									command: 'sendingModels',
-									payload: JSON.stringify({
+									payload: {
 										models,
 										enums,
 										appName,
 										videoUris: videoUris,
-									}),
+									},
 								});
 							} catch (err: unknown) {
 								const msg = err instanceof Error ? err.message : String(err);

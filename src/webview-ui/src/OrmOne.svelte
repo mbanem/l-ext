@@ -13,6 +13,7 @@
 		autoScrollBottom,
 		messageToContainer,
 	} from '$lib/utils/message-container';
+	import { preventDefault } from 'svelte/legacy';
 
 	let container = $state<MessageContainer>({
 		node_modules: [],
@@ -23,10 +24,9 @@
 	setContainer(container);
 
 	type TProps = {
-		aboutPageDisabled: (tf: boolean) => void;
+		toggleInstalling: (tf: boolean) => void;
 	};
-	let { aboutPageDisabled }: TProps = $props();
-	let isActive = $state(false);
+	let { toggleInstalling }: TProps = $props();
 
 	const prismaInitialized = 'Prisma ORM initialized.';
 	const LIST_NAMES = ['devDependencies', 'dependencies', 'Prisma ORM', 'node_modules'] as const;
@@ -42,19 +42,16 @@
 
 	let verifyDbParamsEl = $state<HTMLButtonElement>();
 
-	let currentTask = $state('');
+	let currentTask = $state('currentTask initial text');
 	let progressStep = $state(1);
-	let progressMsg = $state('');
+	let progressMsg = $state('progressMsg initial text');
+	let progressPercents = $state<number>(0);
 	let validationMessage = $state('');
+	let statusMessage = $state('Ready to install Prisma');
 	let paramsAreValid = $state(false);
 	let arrDBParamsStatus: string[] = $state([]);
 	let existingDbParts = $state('');
-	let progressPercents = $state<number>(0);
-	let statusMessage = $state('Ready to install Prisma');
 	let isInstalling = $state(false);
-	// function toggleInstalling() {
-	// 	isInstalling = !isInstalling;
-	// }
 
 	let configRequired = $state(false);
 	let isOpen = $state(false);
@@ -119,7 +116,6 @@
 	};
 	let dbParamsMissing = $derived(anyMissing(dbState.db));
 	function markEmptyDbParamFields() {
-		// console.log('[OrmOne] markEmptyDbParamFields')
 		// validationMessage = ''
 		// dropMessage = ''
 		for (const key of Object.keys(dbState.els)) {
@@ -135,7 +131,6 @@
 	}
 
 	function emptyField(e: KeyboardEvent) {
-		// return dbState.db[`${k}`] === '';
 		const el = e.target as HTMLInputElement;
 		el.style.backgroundColor = el.value === '' ? '#f4cdcd' : '';
 	}
@@ -162,13 +157,12 @@
 			// Optional: Double-check that the timeout wasn't somehow cleared
 			// right before this executed (good defensive practice)
 			if (tooltipTimeout) {
-				await showTTMandatory(e); // Replace with your actual tooltip show logic
+				await showTTMandatory(e);
 			}
-		}, 400); // 400ms delay
+		}, 400);
 	}
 	async function showTTMandatory(e: MouseEvent) {
 		if (dbParamsMissing) {
-			// console.log('[OrmmOne] showMandatoryEntries open dbParams')
 			tooltip.show(installPackagesEl, dbParamsMissingEl, -1, 'below', { color: 'tomato' }, validateMsgClosed);
 
 			markEmptyDbParamFields();
@@ -179,12 +173,9 @@
 			isOpen = false;
 		} else {
 			if (!paramsAreValid) {
-				// console.log('[OrmmOne] showMandatoryEntries open parms are walid')
 				tooltip.show(installPackagesEl, validateDbParamsEl, -1, 'below');
 				isOpen = true;
 			} else {
-				// console.log('[OrmmOne] showMandatoryEntries close dbParams')
-
 				isOpen = false;
 			}
 		}
@@ -204,7 +195,8 @@
 		port: dbState.db.port ?? 5432, // JSON.parse abandone the rest if this is a number
 	});
 
-	function verifyDbParamsWithPostgres() {
+	function verifyDbParamsWithPostgres(e: MouseEvent) {
+		e.preventDefault();
 		const db_: DbParams = {
 			name: dbState.db.name,
 			owner: dbState.db.owner,
@@ -216,44 +208,45 @@
 		};
 		// console.log({
 		//   command: 'checkDbParams',
-		//   dbParams: JSON.stringify(db_),
+		//   dbParams: $state.snapshot(db_),
 		// })
 		vscode.postMessage({
 			command: 'checkDbParams',
-			dbParams: JSON.stringify(db_),
+			dbParams: db_,
 		});
 	}
 	function validateMsgClosed() {
 		// console.log('[OrmOne] tooltipOnClose CALLED')
-		// isOpen = false
+		isOpen = false;
 	}
 	function startPrismaInstall() {
-		if (dbParamsMissing) {
-			isOpen = true;
-			console.log(`[ormOne] startPrismaInstall dbParams missing`);
-			return;
-		}
-		isInstalling = true;
-		aboutPageDisabled(isInstalling);
-		if (isOpen) {
-			isOpen = false;
-		}
+		// if (dbParamsMissing) {
+		// 	isOpen = true;
+		// 	console.log(`[ormOne] startPrismaInstall dbParams missing`);
+		// 	return;
+		// }
+		// isInstalling = true;
+		// toggleInstalling(isInstalling);
+		// if (isOpen) {
+		// 	isOpen = false;
+		// }
 
-		progressPercents = 0;
-		statusMessage = 'Starting installation...';
-		console.log('[OrmOne] postCommand installPrisma', db_);
+		// progressPercents = 0;
+		// statusMessage = 'Starting installation...';
+		// console.log('[OrmOne] postCommand installPrisma', db_);
+		currentTask = 'posting installPrisma to ormOne';
 		vscode.postMessage({
 			command: 'installPrisma',
 			useOnlyBuiltDependencies,
-			dbParams: JSON.stringify(db_),
+			dbParams: $state.snapshot(db_), // remove deep reactivity from the object
 		});
 		// vscode.postMessage({ command: 'approveAllBuildPackages' });
 	}
 
 	function showValidationMessage() {
-		if (!validationMessage) {
-			return;
-		}
+		// if (!validationMessage) {
+		// 	return;
+		// }
 		// console.log('[OrmOne] showValidationMessage', validationMessage)
 		const el = dbState.els['portEl'] as HTMLInputElement;
 		// verifyDbParamsEl as HTMLElement,
@@ -264,7 +257,7 @@
 			'below',
 			{
 				color: 'navy',
-				backgroundColor: 'aliceblue',
+				backgroundColor: 'aliceblue', // '#d79e9e'
 			},
 			() => {
 				if (paramsAreValid) {
@@ -327,7 +320,7 @@
 		vscode.postMessage({
 			command: 'dropDbObjects',
 			dropSelected: toDrop,
-			dbParams: JSON.stringify(db_),
+			dbParams: $state.snapshot(db_), // remove reactivity from the object
 		});
 	}
 	const inputStyle = `
@@ -401,6 +394,9 @@
 						border: '1px solid crimson',
 					});
 					break;
+				case 'openFilesInEditor':
+					currentTask = 'Opening schema.prisma and .env file in Editor panes';
+					break;
 				case 'prismaCategory':
 					((currentTask = `installing ${msg.category}`), (progressStep = 100 / msg.numberOfPackages));
 					progressPercents = 0;
@@ -456,16 +452,16 @@
 	// }
 	function testIsInstalling() {
 		isInstalling = !isInstalling;
-		aboutPageDisabled(isInstalling);
+		toggleInstalling(isInstalling);
 	}
 </script>
 
+<!-- <pre style="z-index:200;border:2px solid yellow;">
+DB params from input boxes
+{JSON.stringify(db_, null, 2)}
+</pre> -->
 <div class="db-params-block">
-	<details
-		bind:open={isOpen}
-		class:hidden={isInstalling || paramsAreValid || configRequired}
-		style="position:relative;z-index:2;cursor:pointer;"
-	>
+	<details bind:open={isOpen} class:hidden={isInstalling} style="position:relative;z-index:2;cursor:pointer;">
 		<summary class="summary">Parameters for Creating Database </summary>
 		<div
 			class="dbname-block"
@@ -479,7 +475,7 @@
 					{v[0]}
 					<input
 						type={v[1]}
-						bind:value={dbState.db[`${k}`]}
+						bind:value={dbState.db[k]}
 						bind:this={dbState.els[`${k}El`]}
 						onblur={markEmptyDbParamFields}
 						onkeyup={emptyField}
@@ -523,6 +519,7 @@
 <div class="buttons-row">
 	<button
 		class="button-install"
+		class:hidden={isInstalling}
 		bind:this={installPackagesEl}
 		onclick={startPrismaInstall}
 		onmouseenter={showMandatoryEntries}
@@ -532,7 +529,6 @@
 		<span class:spinner={isInstalling}></span>
 		Install Packages
 	</button>
-	<!-- <button onclick={closeTheApp} class="button-close">close</button> -->
 </div>
 
 {#snippet detailsSummary(listName: ListName)}
@@ -593,7 +589,7 @@
 {/snippet}
 
 <!-- Tooltip -->
-<div class="hidden">
+<div class="div-messages hidden">
 	<div
 		class="dbparams-incomplete"
 		bind:this={dbParamsMissingEl}
@@ -620,11 +616,6 @@
 	</div>
 </div>
 
-{#if isActive}
-	<div class="page-info" style="position:absolute;top:5px;left:0;z-index:200;">
-		{@render pagePurpose()}
-	</div>
-{/if}
 <div class="test-buttons-row">
 	<button onclick={testIsInstalling}>toggle isInstalling</button>
 	<button onclick={() => (paramsAreValid = !paramsAreValid)}>toggle paramsAreValid</button>
@@ -632,6 +623,43 @@
 </div>
 
 <style lang="scss">
+	.mandatory-entries,
+	.dbparams-are-valid,
+	.dbparams-incomplete,
+	.cannot-remove-role {
+		position: absolute;
+		top: 0;
+		left: 0;
+		pointer-events: none; // <-- Prevents invisible tooltip templates from stealing clicks!
+		@include container(
+			$caption: 'Verify DB Parameters',
+			$color: var(--candidate-color),
+			$background-color: var(--candidate-bg-color)
+		);
+		height: auto;
+		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
+		padding: 0.5rem 1rem;
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+		font-size: 13px;
+		z-index: 3000;
+		p {
+			color: inherit;
+			background-color: inherit;
+			padding: 3px 0;
+			margin: 0;
+		}
+	}
+	.dbparams-are-valid {
+		@include container($caption: 'Start Installation', $caption-color: forestgreen);
+	}
+	.dbparams-incomplete {
+		@include container($caption: 'DB Credentials Incomplete', $caption-color: tomato);
+	}
+	.cannot-remove-role {
+		@include container($caption: 'Not Allowed', $caption-color: tomato, $caption-background-color: cornsilk);
+	}
 	button.drop-db-objects {
 		display: flex;
 		justify-content: end;
@@ -678,7 +706,6 @@
 		details {
 			color: inherit;
 			background-color: inherit;
-			border: 2px solid yellow;
 			width: inherit;
 
 			summary {
@@ -764,52 +791,43 @@
 		padding: 0;
 		gap: 1rem;
 	}
-	.buttons-row {
+	.button-install {
 		position: absolute;
 		top: 2.5rem;
 		left: 24rem;
-		display: flex;
-		flex: 1;
-		// grid-template-columns: 16rem 2rem;
-		// gap: 1rem;
-		// position: absolute;
-		// top: 3rem;
-		// left: 35rem;
-		.button-install {
-			// display: flex;
-			display: inline-block;
-			outline: none;
-			margin-left: 2rem;
-			border: 1px solid gray;
-			border-radius: 5px;
+		display: inline-block;
+		outline: none;
+		margin-left: 2rem;
+		border: 1px solid gray;
+		border-radius: 5px;
+		padding: 3px 1rem;
+		font-size: 14px !important;
+		text-align: center;
+		font-weight: 400;
+		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
+		cursor: pointer;
+		outline: 1px solid transparent;
+		&:hover {
 			padding: 3px 1rem;
-			font-size: 14px !important;
-			text-align: center;
-			font-weight: 400;
-			color: var(--candidate-color);
-			background-color: var(--candidate-bg-color);
-			cursor: pointer;
-			outline: 1px solid transparent;
-			&:hover {
-				padding: 3px 1rem;
-				outline: var(--candidate-color) solid 1px;
-			}
-			&:disabled {
-			}
+			outline: var(--candidate-color) solid 1px;
 		}
-
-		.button-close {
-			display: inline-block;
-			outline: none;
-			border: 1px solid gray;
-			padding: 3px 1rem;
-			border-radius: 5px;
-			font-weight: 400;
-			color: var(--candidate-color);
-			background-color: var(--candidate-bg-color);
-			cursor: pointer;
+		&:disabled {
 		}
 	}
+
+	.button-close {
+		display: inline-block;
+		outline: none;
+		border: 1px solid gray;
+		padding: 3px 1rem;
+		border-radius: 5px;
+		font-weight: 400;
+		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
+		cursor: pointer;
+	}
+
 	.test-buttons-row {
 		position: absolute;
 		top: 80vh;
@@ -880,6 +898,7 @@
 			border: 1px solid gray;
 			border-radius: 3px;
 			padding: 0.5rem 0;
+			cursor: pointer;
 
 			.db-objects-list {
 				display: flex;

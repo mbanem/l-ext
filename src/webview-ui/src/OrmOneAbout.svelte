@@ -36,11 +36,12 @@
 
 <style lang="scss">
 	.about-guide {
+		@include border-big();
 		display: flex;
 		flex-direction: column;
 		gap: 0.85rem;
-		font-size: 13px;
-		line-height: 1.55;
+		font-size: 15px;
+		line-height: 1.7;
 		color: var(--candidate-color, var(--cr-text));
 
 		section {

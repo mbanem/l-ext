@@ -2,31 +2,39 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"type": "npm",
-			"script": "watch:extension",
-			"problemMatcher": "$tsc-watch",
+			"label": "watch",
+			"type": "shell",
+			"command": "pnpm run watch",
+			"problemMatcher": ["$tsc-watch"],
 			"isBackground": true,
-			"presentation": {
-				"reveal": "never"
-			},
 			"group": {
 				"kind": "build",
 				"isDefault": true
+			},
+			"presentation": {
+				"reveal": "silent",
+				"panel": "dedicated"
 			}
+		},
+		{
+			"label": "watch:extension",
+			"type": "shell",
+			"command": "pnpm run watch:extension",
+			"problemMatcher": ["$tsc-watch"],
+			"isBackground": true
+		},
+		{
+			"label": "watch:webview",
+			"type": "shell",
+			"command": "pnpm run --filter webview-ui dev",
+			"problemMatcher": [],
+			"isBackground": true
 		},
 		{
 			"label": "pnpm ix",
 			"type": "shell",
 			"command": "pnpm ix",
-			"problemMatcher": [],
-			"presentation": {
-				"reveal": "always",
-				"focus": false,
-				"panel": "shared",
-				"showReuseMessage": false,
-				"clear": false,
-				"close": false
-			}
+			"problemMatcher": []
 		},
 		{
 			"label": "Build, Install & Reload Host",

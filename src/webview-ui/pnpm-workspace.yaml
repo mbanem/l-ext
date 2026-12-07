@@ -2,3 +2,4 @@ allowBuilds:
   '@parcel/watcher': true
   '@prisma/engines': true
   prisma: true
+  svelte-preprocess: true

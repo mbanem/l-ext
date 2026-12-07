@@ -1,4 +1,5 @@
 <script lang="ts">
+	// vscode is kept as a singleton and imported at every component w=if needed
 	import { vscode } from '$lib/utils/helpers.browser';
 	import { onMount, type Component } from 'svelte';
 	import '$lib/styles/themes.scss';
@@ -12,28 +13,35 @@
 		OrmThree: () => import('./OrmThree.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
-	// Map each PageKey to its corresponding camelCase + 'About.svelte' file
+	type AboutKey = 'AboutOne' | 'AboutThree' | 'ConfigRequired';
+	type AboutImports =
+		| typeof import('./OrmOneAbout.svelte')
+		| typeof import('./OrmThreeAbout.svelte')
+		| typeof import('./ConfigRequired.svelte');
+
+	// Matches your PascalCase filenames: OrmOneAbout.svelte & OrmThreeAbout.svelte
 	const aboutPages = {
-		OrmOne: () => import('./OrmOneAbout.svelte'),
-		OrmThree: () => import('./OrmThreeAbout.svelte'),
-	} as const satisfies Record<PageKey, () => Promise<{ default: Component }>>;
+		AboutOne: () => import('./OrmOneAbout.svelte'),
+		AboutThree: () => import('./OrmThreeAbout.svelte'),
+		ConfigRequired: () => import('./ConfigRequired.svelte'),
+	} as const satisfies Record<AboutKey, () => Promise<AboutImports>>;
 
 	let isInstalling = $state(false);
 	let key = $state<PageKey>('OrmOne');
+	let akey = $state<AboutKey>('AboutOne');
 	let theme = $state<Theme>('light');
-	let isAboutOpen = $state(false);
+	let aboutPageActive = $state(false);
 
-	// Cache the loaded page promise so toggling About doesn't re-trigger {#await}
+	// Cache both promises so toggling never re-triggers {#await} or resets form state
 	let currentPagePromise = $derived(pages[key]());
+	let currentAboutPromise = $derived(aboutPages[akey]());
 
 	function toggleAboutPage() {
-		isAboutOpen = !isAboutOpen;
+		aboutPageActive = !aboutPageActive;
 	}
-
-	function aboutPageDisabled(installing: boolean) {
+	export function toggleInstalling(installing: boolean) {
 		isInstalling = installing;
 	}
-
 	function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';
 		applyTheme(theme);
@@ -52,7 +60,19 @@
 		return initialPage;
 	}
 
+	// extension sent from context.globalState
+	let appSettings: TAppSettings = {
+		showConfigRequired: false,
+		pendingExists: false,
+	};
 	onMount(() => {
+		// get all app setting flags
+		vscode.postMessage({
+			command: 'updateSettings',
+			settings: appSettings,
+			return: true,
+		});
+
 		theme = getInitialTheme();
 		applyTheme(theme);
 		key = getInitialPage();
@@ -61,17 +81,23 @@
 			try {
 				const msg = event.data;
 				switch (msg.command) {
+					case 'CRUD_Settings':
+						appSettings = msg.settings as TAppSettings;
 					case 'showPage': {
 						const page = msg.page as PageKey;
 						if (page in pages) {
 							key = page;
-							isAboutOpen = false; // Close help overlay when switching wizard steps
+							aboutPageActive = false; // Return to main form when switching pages
 						}
 						break;
 					}
 					case 'prismaInitDone':
 						key = 'OrmThree';
-						isAboutOpen = false;
+						aboutPageActive = false;
+						break;
+					case 'showConfigRequired':
+						akey = 'ConfigRequired';
+						aboutPageActive = true;
 						break;
 				}
 			} catch (err: unknown) {
@@ -92,102 +118,43 @@
 			payload: 'close the extension',
 		});
 	}
-	let aboutPageActive = $state(false);
+	// function showConfigRequired() {
+	// 	akey = (akey === 'AboutOne' ? 'ConfigRequired' : 'AboutOne') as AboutKey;
+	// }
 </script>
 
 <nav>
-	<button class="button" onclick={toggleAboutPage} disabled={isInstalling}>
-		{isAboutOpen ? `Close ${key} Info` : `About This ${key} Page`}
+	<button class="button" style="width:12rem;" onclick={toggleAboutPage} disabled={isInstalling}>
+		{aboutPageActive ? `Back to ${key}` : `About This ${key} Page`}
 	</button>
 
-	<button class="button push-right" onclick={closeTheApp}>
+	<button class="button push-right" style="width:5rem;" onclick={closeTheApp}>
 		{isInstalling ? 'cancel' : 'close'}
 	</button>
-	<button
-		class="button"
-		onclick={() => {
-			aboutPageActive = !aboutPageActive;
-		}}
-	>
-		toogle about page
-	</button>
+	<!-- <button onclick={showConfigRequired}>config required</button> -->
 	<button class="icon-btn" onclick={toggleTheme} aria-label="Toggle theme">
 		<span class="icon">{getIcon(theme)}</span>
 	</button>
 </nav>
-<div class="about-page" class:hidden={!aboutPageActive}>
-	<div class="about-guide">
-		<section>
-			<h4>Overview</h4>
-			<p>
-				This step configures your PostgreSQL connection parameters and prepares your project for Prisma ORM
-				initialization.
-			</p>
-		</section>
-
-		<section>
-			<h4>Steps to Complete</h4>
-			<ol>
-				<li>
-					<strong>Enter Database Parameters:</strong> Expand <em>Parameters for Creating Database</em> and fill in your host,
-					port, database name, user, and password.
-				</li>
-				<li>
-					<strong>Verify Connection:</strong> Click <em>Verify Params with Postgres</em> to test your credentials and check
-					for existing database objects.
-				</li>
-				<li>
-					<strong>Resolve Conflicts (if prompted):</strong> If existing tables or schemas conflict with a clean setup, use
-					the option to drop existing database objects before proceeding.
-				</li>
-				<li>
-					<strong>Initialize Prisma:</strong> Once parameters are validated, start the installation to generate your
-					<code>prisma/schema.prisma</code> and environment configuration.
-				</li>
-			</ol>
-		</section>
-
-		<section class="note">
-			<strong>Note:</strong> Navigation and help controls are temporarily disabled while database initialization is running.
-		</section>
-	</div>
-</div>
+<!-- Worker Pages -->
 <div class="main" class:hidden={aboutPageActive}>
 	{#await currentPagePromise}
 		<div>Loading page...</div>
 	{:then module}
-		<module.default {aboutPageDisabled} />
+		<module.default {toggleInstalling} />
 	{:catch error}
 		<div>Error: {error.message || String(error)}</div>
 	{/await}
-
-	{#if isAboutOpen}
-		<div class="about-backdrop" onclick={toggleAboutPage} role="presentation">
-			<div
-				class="about-panel"
-				onclick={(e) => e.stopPropagation()}
-				role="dialog"
-				aria-modal="true"
-				aria-label="About {key}"
-				onkeydown={() => {}}
-				tabindex="0"
-			>
-				<div class="about-header">
-					<span>About {key}</span>
-					<button class="button" onclick={toggleAboutPage}>✕</button>
-				</div>
-				<div class="about-body">
-					{#await aboutPages[key]()}
-						<p>Loading info...</p>
-					{:then aboutModule}
-						<aboutModule.default />
-					{:catch error}
-						<p>Could not load info: {error.message || String(error)}</p>
-					{/await}
-				</div>
-			</div>
-		</div>
-	{/if}
+</div>
+<!-- About Pages -->
+<div class="about-page" class:hidden={!aboutPageActive}>
+	{#await currentAboutPromise}
+		<div>Loading page...</div>
+	{:then aboutModule}
+		<aboutModule.default />
+	{:catch error}
+		<div>Error loading info: {error.message || String(error)}</div>
+	{/await}
 </div>
 
 <style lang="scss">
@@ -226,56 +193,26 @@
 		}
 	}
 
-	.main {
+	.main,
+	.about-page {
 		position: relative;
-		width: 100vw;
+		width: 100%;
 		height: calc(100vh - 1.9rem);
-		padding: 0;
 		margin: 0;
+		box-sizing: border-box;
 		color: var(--cr-text);
 		background-color: var(--bg);
 	}
 
-	.about-backdrop {
-		position: absolute;
-		inset: 0;
-		z-index: 50;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background-color: rgba(0, 0, 0, 0.45);
+	.main {
+		padding: 0;
 	}
 
-	.about-panel {
-		width: min(36rem, 90%);
-		max-height: 80%;
-		display: flex;
-		flex-direction: column;
-		border: 1px solid gray;
-		border-radius: 6px;
-		color: var(--candidate-color, var(--cr-text));
-		background-color: var(--candidate-bg-color, var(--bg));
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-	}
-
-	.about-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0.5rem 0.75rem;
-		border-bottom: 1px solid gray;
-		font-weight: 600;
-
-		.button {
-			@include button();
-		}
-	}
-
-	.about-body {
-		padding: 0.75rem 1rem;
+	.about-page {
+		padding: 1rem 1.25rem;
 		overflow-y: auto;
-		line-height: 1.5;
 	}
+
 	.hidden {
 		display: none;
 	}
