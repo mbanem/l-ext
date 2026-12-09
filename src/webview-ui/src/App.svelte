@@ -84,9 +84,9 @@
 					case 'CRUD_Settings':
 						appSettings = msg.settings as TAppSettings;
 					case 'showPage': {
-						const page = msg.page as PageKey;
-						if (page in pages) {
-							key = page;
+						const payload = msg.payload as PageKey;
+						if (payload in pages) {
+							key = payload;
 							aboutPageActive = false; // Return to main form when switching pages
 						}
 						break;
@@ -131,7 +131,6 @@
 	<button class="button push-right" style="width:5rem;" onclick={closeTheApp}>
 		{isInstalling ? 'cancel' : 'close'}
 	</button>
-	<!-- <button onclick={showConfigRequired}>config required</button> -->
 	<button class="icon-btn" onclick={toggleTheme} aria-label="Toggle theme">
 		<span class="icon">{getIcon(theme)}</span>
 	</button>
@@ -141,7 +140,7 @@
 	{#await currentPagePromise}
 		<div>Loading page...</div>
 	{:then module}
-		<module.default {toggleInstalling} />
+		<module.default {toggleInstalling} {toggleAboutPage} />
 	{:catch error}
 		<div>Error: {error.message || String(error)}</div>
 	{/await}
@@ -151,7 +150,7 @@
 	{#await currentAboutPromise}
 		<div>Loading page...</div>
 	{:then aboutModule}
-		<aboutModule.default />
+		<aboutModule.default {toggleAboutPage} />
 	{:catch error}
 		<div>Error loading info: {error.message || String(error)}</div>
 	{/await}

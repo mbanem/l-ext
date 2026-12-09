@@ -1,10 +1,16 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
+
+	type TProps = {
+		toggleAboutPage: () => void;
+	};
+	let { toggleAboutPage }: TProps = $props();
 	function resumeOnConfigRequired() {
 		vscode.postMessage({
 			command: 'resumeOnConfigRequired',
 			message: 'after OrmOne show ConfigRequired',
 		});
+		toggleAboutPage();
 	}
 	function setHideGuide(toShow: boolean) {
 		vscode.postMessage({

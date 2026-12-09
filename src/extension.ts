@@ -414,6 +414,7 @@ export async function activate(context: vscode.ExtensionContext) {
 										videoUris: videoUris,
 									},
 								});
+								FC.allowe = [paths.schema, paths.env];
 							} catch (err: unknown) {
 								const msg = err instanceof Error ? err.message : String(err);
 								show(`[extension] parsePrismaSchema err ${msg}`);

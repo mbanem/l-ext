@@ -3,17 +3,21 @@
 // import * as Types from '$lib/types/types';
 // import { SvelteMap as SvelteMap_ } from 'svelte/reactivity';
 declare global {
-	interface String {
+	export interface String {
 		capitalize(): string;
 	}
-	interface Number {
+	export interface Number {
 		// gets (callback) that recives currrent index
 		times(callback: (index: number) => void): void;
 	}
 	var log: typeof console.log;
 
-	type TAppSettings = Record<string, boolean>;
-	type SvelteMap<K, V> = SvelteMap_<K, V>;
+	export const DB_KEYS = ['provider', 'user', 'password', 'host', 'port', 'database'] as const;
+	export type RecordFromKeys<T extends readonly PropertyKey[], V> = Record<T[number], V>;
+	export type TDBAttrs = Record<(typeof DB_KEYS)[number], string>;
+
+	export type TAppSettings = Record<string, boolean>;
+	export type SvelteMap<K, V> = SvelteMap_<K, V>;
 	export { SvelteMap_ as SvelteMap };
 	export type Field = {
 		name: string;

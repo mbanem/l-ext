@@ -63,7 +63,6 @@
 	let userRoles = $state<string[]>([]);
 	// // what components users want to include in newnly generated pages
 	let crComponents: string[] = $state(['CRInput', 'CRSpinner', 'CRActivity', 'CRTooltip', 'CRSummaryDetails']);
-	let gcrComponents = $derived.by(() => ({ crComponents }));
 
 	// what authentication/authorization to implement should be optional?
 	let appFeatures: string[] = $state([]);
@@ -114,10 +113,7 @@
 		});
 	}
 
-	let buttonNotAllowed = $derived(
-		// Object.keys(selectedModels).length === 0,
-		selectedModels.size === 0
-	) as boolean;
+	let buttonNotAllowed = $derived(selectedModels.size === 0) as boolean;
 
 	onMount(() => {
 		toggleInstalling(false);
@@ -288,7 +284,6 @@
 			</button>
 			<button onclick={closetheApp} class="button-close">close</button>
 		</div>
-		<p>crComponents {JSON.stringify(gcrComponents)}</p>
 	</div>
 {/snippet}
 {#if isActive}

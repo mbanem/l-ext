@@ -29,7 +29,6 @@
 
 	type TTimer = ReturnType<typeof setTimeout>;
 	let cbGroup = $state<string[]>(['User']);
-	let gcbGroup = $derived.by(() => ({ cbGroup }));
 	let rbGroup = $state('');
 	let openModelName = $state<string | null>(null);
 	let timer: TTimer;
@@ -72,9 +71,13 @@
 
 	export const modelsPermissions = (modelName: string, model: Model) => {
 		if (model.permissions) {
-			if (!cbGroup.includes(modelName)) cbGroup = [...cbGroup, modelName];
+			if (!cbGroup.includes(modelName)) {
+				cbGroup = [...cbGroup, modelName];
+				selectedModels.set(modelName);
+			}
 		} else {
 			cbGroup = cbGroup.filter((n) => n !== modelName);
+			selectedModels.delete(modelName);
 		}
 	};
 	export const exportModels = async (e?: Event) => {
@@ -95,7 +98,7 @@
 			// console.log('click event', cb.checked, modelName);
 			return;
 		}
-		selectedModels = {};
+		// selectedModels = {};
 		await tick();
 		for (const modelName of cbGroup) {
 			const routeInput = modelWrapperEl?.querySelector(`#route${modelName}`) as HTMLInputElement;
@@ -448,7 +451,6 @@
 		{#each Object.entries(models) as [modelName, model] (modelName)}
 			{@render summaryDetailsModel(modelName, model)}
 		{/each}
-		<p>cbGroup {JSON.stringify(gcbGroup)}</p>
 	</div>
 {/snippet}
 

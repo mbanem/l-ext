@@ -200,6 +200,7 @@ export default class Tooltip {
 				cursor: 'pointer',
 				fontSize: '14px',
 				opacity: '0.7',
+				zIndex: '9999',
 			});
 			btn.onclick = (e) => {
 				e.stopPropagation();

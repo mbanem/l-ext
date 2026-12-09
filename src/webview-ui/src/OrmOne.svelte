@@ -13,7 +13,6 @@
 		autoScrollBottom,
 		messageToContainer,
 	} from '$lib/utils/message-container';
-	import { preventDefault } from 'svelte/legacy';
 
 	let container = $state<MessageContainer>({
 		node_modules: [],
@@ -225,14 +224,14 @@
 		// 	console.log(`[ormOne] startPrismaInstall dbParams missing`);
 		// 	return;
 		// }
-		// isInstalling = true;
-		// toggleInstalling(isInstalling);
-		// if (isOpen) {
-		// 	isOpen = false;
-		// }
+		isInstalling = true;
+		toggleInstalling(isInstalling);
+		if (isOpen) {
+			isOpen = false;
+		}
 
-		// progressPercents = 0;
-		// statusMessage = 'Starting installation...';
+		progressPercents = 0;
+		statusMessage = 'Starting installation...';
 		// console.log('[OrmOne] postCommand installPrisma', db_);
 		currentTask = 'posting installPrisma to ormOne';
 		vscode.postMessage({
@@ -248,13 +247,13 @@
 		// 	return;
 		// }
 		// console.log('[OrmOne] showValidationMessage', validationMessage)
-		const el = dbState.els['portEl'] as HTMLInputElement;
+		const el = dbState.els['adminName'] as HTMLInputElement;
 		// verifyDbParamsEl as HTMLElement,
 		tooltip.show(
-			el,
+			verifyDbParamsEl as HTMLElement,
 			validationMessage,
 			0,
-			'below',
+			'above',
 			{
 				color: 'navy',
 				backgroundColor: 'aliceblue', // '#d79e9e'
@@ -382,39 +381,71 @@
 		const handler = (event: MessageEvent) => {
 			const msg = event.data;
 			switch (msg.command) {
-				case 'prismaInstallStart':
+				case 'installStart':
 					//// console.log('[OrmOne] got message prismaInistallStart')
 					currentTask = 'installing PNPM packages...';
 					break;
+
 				case 'prismaInstallStatus':
-					const result = msg.result as { stderr: string; error: string; stdout: string };
+					const result = msg.payload as { stderr: string; error: string; stdout: string };
 					tooltip.show(verifyDbParamsEl as HTMLButtonElement, result.stderr || result.stdout, 0, 'below', {
 						color: 'darkred',
 						backgroundColor: '#fff0f0',
 						border: '1px solid crimson',
 					});
 					break;
-				case 'openFilesInEditor':
-					currentTask = 'Opening schema.prisma and .env file in Editor panes';
+
+				case 'prismaInstallSuccess':
+					// wait for msg.payload that starts with 'Prisma initialized.'
+					isInstalling = false;
+					progressPercents = 100;
+					statusMessage = msg.payload;
+					progressMsg = '';
+					currentTask = msg.payload;
 					break;
-				case 'prismaCategory':
-					((currentTask = `installing ${msg.category}`), (progressStep = 100 / msg.numberOfPackages));
+
+				case 'pending-found':
+					currentTask = msg.command;
+					progressMsg = msg.progress;
+					break;
+
+				case 'openFilesInEditor':
+					currentTask = msg.payload;
+					break;
+
+				case 'Category':
+					currentTask = msg.payload;
+					progressStep = 100 / msg.numberOfPackages;
 					progressPercents = 0;
 					break;
-				case 'prismaProgress':
+
+				case 'progress':
 					// we render all messages into a <div container to examine possible classification
 					// prismaProgressMsgEl.innerText += '\n' + msg.rawline;
-					progressMsg = msg.rawline;
-					progressPercents += progressStep;
-
+					progressMsg = msg.payload;
+					if (progressPercents + progressStep <= 100) progressPercents += progressStep;
+					// messageToContainer
 					break;
+
+				case 'prismaInit':
+					currentTask = msg.payload;
+					progressPercents = 0;
+					break;
+
+				case 'prismaMigrate':
+				case 'prismaGenerate':
+					currentTask = msg.command;
+					progressMsg = msg.payload;
+					break;
+
 				case 'prismaInstallError':
 					isInstalling = false;
-
-					statusMessage = msg.message + ' - ' + msg.error;
+					statusMessage = msg.payload + ' - ' + msg.error;
+					tooltip.show({ x: 100, y: 100 }, msg.payload, 0, 'right', { color: 'crimson', backgroundColor: '#ebc7c7' });
 					break;
+
 				case 'dbParamsStatus':
-					validationMessage = msg.dbParamsStatus;
+					validationMessage = msg.payload;
 					paramsAreValid = validationMessage.includes('Params are Valid');
 					// console.log('[OrmOne] paramsAreValid', paramsAreValid)
 					arrDBParamsStatus = validationMessage.split('\n').filter(Boolean);
@@ -428,6 +459,27 @@
 					// console.log('[OrmOne] arrDBParamsStatus', arrDBParamsStatus)
 					showValidationMessage();
 					// console.log('[OrmOne] endsWith', msg.dbParamsStatus)
+					break;
+
+				case 'deleteDbObjectssResult':
+					tooltip.show(
+						verifyDbParamsEl as HTMLElement,
+						msg.payload,
+						0,
+						'above',
+						{
+							color: 'navy',
+							backgroundColor: 'aliceblue',
+						},
+						() => {
+							if (msg.payload.includes('Successfully')) {
+								isOpen = false;
+							}
+						}
+					);
+					break;
+
+				default:
 					break;
 			}
 		};
@@ -456,15 +508,31 @@
 	}
 </script>
 
+{#if isInstalling || progressPercents}
+	<div class="message-container">
+		<p style="padding:0;margin:0;grid-column:span 3;">
+			{progressPercents}% — {statusMessage}
+			<progress value={progressPercents} max="100" style="width: 100%;"></progress>
+		</p>
+		{#key currentTask}
+			<div class="current-task">
+				<span class:green-spinner={!currentTask.includes(prismaInitialized)}></span>
+				<p style="display:inline-block;" transition:fade={{ duration: 250 }}>
+					<span style="color:var(--green-type)">{currentTask} {progressMsg}</span>
+				</p>
+			</div>
+		{/key}
+	</div>
+{/if}
 <!-- <pre style="z-index:200;border:2px solid yellow;">
 DB params from input boxes
 {JSON.stringify(db_, null, 2)}
 </pre> -->
 <div class="db-params-block">
-	<details bind:open={isOpen} class:hidden={isInstalling} style="position:relative;z-index:2;cursor:pointer;">
+	<details bind:open={isOpen} class:hidden={isInstalling} style="z-index:2;cursor:pointer;">
 		<summary class="summary">Parameters for Creating Database </summary>
 		<div
-			class="dbname-block"
+			class="db-params-wrapper"
 			style="border: 1px solid gray;width:19.4rem;padding:1rem 0.5rem;
 			border-radius: 6px;margin-top:0.1rem;
 			color: var(--candidate-color);
@@ -490,46 +558,27 @@ DB params from input boxes
 				<button
 					bind:this={verifyDbParamsEl}
 					onclick={verifyDbParamsWithPostgres}
-					style="position:relative;margin:5px 0 0 0;width:98%;padding:6px 0.5rem;text-align:center;color:sienna"
+					style="position:relative;margin:5px 0 0 0;width:98%;padding:6px 0.5rem;text-align:center;color:sienna;cursor:pointer;"
 				>
 					Verify Params with Postgres
 				</button>
 			</div>
 		</div>
 	</details>
-
-	{#if isInstalling || progressPercents}
-		<div class="message-container">
-			<p style="padding:0;margin:0;grid-column:span 3;">
-				{progressPercents}% — {statusMessage}
-				<progress value={progressPercents} max="100" style="width: 100%;"></progress>
-			</p>
-		</div>
-		{#key currentTask}
-			<div class="current-task">
-				<span class:green-spinner={!currentTask.includes(prismaInitialized)}></span>
-				<p style="display:inline-block;" transition:fade={{ duration: 250 }}>
-					<span style="color:var(--green-type)">{currentTask} {progressMsg}</span>
-				</p>
-			</div>
-		{/key}
-	{/if}
 </div>
 
-<div class="buttons-row">
-	<button
-		class="button-install"
-		class:hidden={isInstalling}
-		bind:this={installPackagesEl}
-		onclick={startPrismaInstall}
-		onmouseenter={showMandatoryEntries}
-		onmouseleave={handleMouseLeave}
-		disabled={dbParamsMissing || isInstalling}
-	>
-		<span class:spinner={isInstalling}></span>
-		Install Packages
-	</button>
-</div>
+<button
+	class="button-install"
+	class:hidden={isInstalling}
+	bind:this={installPackagesEl}
+	onclick={startPrismaInstall}
+	onmouseenter={showMandatoryEntries}
+	onmouseleave={handleMouseLeave}
+	disabled={dbParamsMissing || isInstalling}
+>
+	<span class:spinner={isInstalling}></span>
+	Install Packages
+</button>
 
 {#snippet detailsSummary(listName: ListName)}
 	<details bind:open={openStates[listName]} style="z-index:2; cursor:pointer;">
@@ -589,7 +638,7 @@ DB params from input boxes
 {/snippet}
 
 <!-- Tooltip -->
-<div class="div-messages hidden">
+<div class="hidden">
 	<div
 		class="dbparams-incomplete"
 		bind:this={dbParamsMissingEl}
@@ -616,11 +665,11 @@ DB params from input boxes
 	</div>
 </div>
 
-<div class="test-buttons-row">
+<!-- <div class="test-buttons-row">
 	<button onclick={testIsInstalling}>toggle isInstalling</button>
 	<button onclick={() => (paramsAreValid = !paramsAreValid)}>toggle paramsAreValid</button>
 	<button onclick={() => (configRequired = !configRequired)}>toggle config required</button>
-</div>
+</div> -->
 
 <style lang="scss">
 	.mandatory-entries,
@@ -643,7 +692,7 @@ DB params from input boxes
 		border: 1px solid var(--border-color);
 		border-radius: 6px;
 		font-size: 13px;
-		z-index: 3000;
+		z-index: 4;
 		p {
 			color: inherit;
 			background-color: inherit;
@@ -681,26 +730,30 @@ DB params from input boxes
 	/* currentTask,  */
 	.message-container {
 		position: absolute;
-		top: 2.5rem;
+		top: -4rem;
 		left: 0.5rem;
+		.current-task {
+			margin-top: 0.5rem;
+		}
 	}
 	.containers-grid {
+		// position:relative;
 		display: grid;
 		grid-template-columns: 24rem 24rem;
 		gap: 1rem;
 		margin-top: 6rem;
 		color: var(--candidate-color);
 		background-color: var(--candidate-bg-color);
-		width: 30rem;
+		// width: 30rem;
 
 		.toggle-row {
 			grid-column: 1 / -1;
 			display: flex;
+			height: 1rem;
 			justify-content: flex-end;
 			padding-right: 10px;
 			color: inherit;
 			background-color: inherit;
-			width: 24remm;
 		}
 
 		details {
@@ -781,7 +834,7 @@ DB params from input boxes
 	/* ------------- OrmOne.svelte CSS */
 	.db-params-block {
 		position: absolute;
-		top: 2.5rem;
+		top: 1rem;
 		left: 0.5rem;
 		display: grid;
 		grid-template-columns: 26rem 14rem 5rem;
@@ -793,7 +846,7 @@ DB params from input boxes
 	}
 	.button-install {
 		position: absolute;
-		top: 2.5rem;
+		top: 1rem;
 		left: 24rem;
 		display: inline-block;
 		outline: none;
@@ -828,12 +881,12 @@ DB params from input boxes
 		cursor: pointer;
 	}
 
-	.test-buttons-row {
-		position: absolute;
-		top: 80vh;
-		left: 5rem;
-	}
-	.dbname-block {
+	// .test-buttons-row {
+	// 	position: absolute;
+	// 	top: 80vh;
+	// 	left: 5rem;
+	// }
+	.db-params-wrapper {
 		position: absolute;
 		top: 1rem;
 		left: 0;
@@ -864,7 +917,8 @@ DB params from input boxes
 	}
 
 	.summary {
-		position: relative;
+		/* position relative for list if db objects to delete  */
+		// position: relative;
 		/* list-style: none; */
 		width: 19.5rem;
 		border: 1px solid gray;
@@ -891,16 +945,25 @@ DB params from input boxes
 	}
 
 	.button-wrapper {
+		position: relative;
 		.db-params-status {
+			position: absolute;
+			top: -5rem;
+			left: 0;
+			color: var(--candidate-color);
+			background-color: var(--candidate-bg-color);
 			display: flex;
 			flex-direction: column;
 			justify-content: flex-start;
 			border: 1px solid gray;
 			border-radius: 3px;
 			padding: 0.5rem 0;
+			width: 99%;
 			cursor: pointer;
+			z-index: 3;
 
 			.db-objects-list {
+				z-index: 3;
 				display: flex;
 				flex-direction: column;
 				gap: 0.4rem;

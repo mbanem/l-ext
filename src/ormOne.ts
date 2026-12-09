@@ -82,7 +82,21 @@ async function deleteUriIfExists(uri: vscode.Uri): Promise<void> {
 		// Ignore if file was already deleted
 	}
 }
-
+const progress = 'progress';
+function post(command: string, payload: string | number | boolean, error?: string | number) {
+	if (error) {
+		webview.postMessage({
+			command,
+			payload,
+			error,
+		});
+	} else {
+		webview.postMessage({
+			command,
+			payload,
+		});
+	}
+}
 // ====================== Main Entry ======================
 export async function setupOrmOneMessageHandler(
 	context: vscode.ExtensionContext,
@@ -110,132 +124,107 @@ export async function setupOrmOneMessageHandler(
 	const schemaUriStr = paths.schema.toString();
 	const envUriStr = paths.env.toString();
 
-	// NOTE when schema nd env are specified must be first .env then schema as the windows would be split, which made two docs
-	// and closing duplicate fires onsave so onDidSaveTextDocument calls parsePrismaSchema
-	// on Prisma generated sample if it was the first document and we got no models
-	const saveListener = vscode.workspace.onDidSaveTextDocument(async (document) => {
-		// show(`[ormOne] onSaveDoc entry point`);
+	const saveListener = vscode.workspace.onDidSaveTextDocument(async (document: vscode.TextDocument) => {
 		try {
-			// if (!FC.enabled) {
-			// 	show(`[ormOne] onSaveDoc wizard disabled ${document.fileName}`);
-			// 	return;
-			// }
-			// show(`[ormOne] onSaveDoc wizard enabled ${document.fileName}`);
 			const fileName = path.basename(document.fileName);
-
-			// CHECK 3: Is this the exact file we are waiting for?
+			show(`${fileName} is saving`);
 			if (!FC.isAllowed(document.uri)) {
-				// show(`[ormOne] onSaveDoc not allowed ${fileName}`);
+				show(`${fileName} is not allowed in FC`);
+				show(`doc.uri ${document.uri}`);
+				show(`schema.uri ${paths.schema}`);
+				show(`anv.uri ${paths.env}`);
 				return;
 			}
-			// show(`[ormOne] this is schemaUriStr ${schemaUriStr}`);
-			// show(`[ormOne] this is envUriStr ${envUriStr}`);
-			// show(`[ormOne] onSaveDoc entry`);
 
-			const content = await readUriText(document.uri);
-
-			// NOTE does not work
-			// show([`[ormOne] onSaveDoc`, String(content.length), content], multLine);
 			const docUriStr = document.uri.toString();
-			// const fileName = docUriStr.split('/').pop() ?? '';
 
-			// show(`onSaveDoc docUriStr -- ${docUriStr}`);
 			// Ignore saves to unrelated files in the workspace
 			if (docUriStr !== schemaUriStr && docUriStr !== envUriStr) {
-				// show(`[ormOne] ${docUriStr} wrong doc not schema nor connstr`);
+				show(`${fileName} is not schema nor .env`);
 				return;
 			}
-
+			show(`onSaveDoc docUriStr -- ${docUriStr}`);
+			// Track which files have been saved
 			if (docUriStr === schemaUriStr) {
-				// show(`[ormOne] schema saved target ${schemaUriStr}`);
+				show(`[ormOne] schema saved target ${schemaUriStr}`);
 				savedTargets.add('schema');
 			}
 			if (docUriStr === envUriStr) {
-				// show(`env saved target ${envUriStr}`);
+				show(`env saved target ${envUriStr}`);
 				savedTargets.add('env');
 			}
-			// show(`[ormOne] currently savedTargets.size ${savedTargets.size}`);
+
 			// Wait until the user has saved BOTH schema.prisma and .env at least once
 			if (savedTargets.size < 2) {
-				// show(`not both schema and env are saved yet`);
 				return;
-			} else {
-				// show(`[ormOne] both are saved now ${savedTargets.size}`);
 			}
 
+			// Both are saved, run validation
 			const { modelsOK, connOK } = await areSchemaAndEnvOK();
-			// show(`[ormOne] areSchemaAndEnvOK returned ${modelsOK} ${connOK}`);
+			show(`[ormOne] areSchemaAndEnvOK returned ${modelsOK} ${connOK}`);
 
 			if (modelsOK && connOK) {
 				show(`[ormOne] both docs are OK`);
+				// --- SUCCESS PATH ---
 				const migrateRes = await prismaMigrateAndGenerate();
 				if (!migrateRes.success) {
 					console.error('[ormOne] prismaMigrateAndGenerate failed', migrateRes);
-					webview.postMessage({
-						command: 'prismaInstallError',
-						message: 'Prisma migrate/generate failed. Check your schema and database connection.',
-						error: migrateRes.stderr || migrateRes.error?.message,
-					});
-					return;
+					post(
+						'prismaInstallError',
+						'Prisma migrate/generate failed. Check your schema and database connection.',
+						migrateRes.stderr || migrateRes.error?.message
+					);
+					return; // Keep listeners active so user can fix and retry
 				}
-				// show(`[ormOne] post to OrmOne to to show 'switch to OrmTree'`);
-				webview.postMessage({
-					command: 'SwitchToModelsHandler',
-					message: 'Switching to Models Handler page...',
-				});
-
-				// show(`[ormOne] waiting a little before calling for OrmThree`);
+				show('[ormOne] prismaMigrateAndGenerate succeeded');
+				post('SwitchToModelsHandler', 'Switching to Models Handler page...');
 				await new Promise((resolve) => setTimeout(resolve, 300));
-
-				// show(`[ormOne] post showPage OrmThree`);
-				// this should force OrmThree to send command 'ready' to extension.ts
-				// and it should get models and enums and sent back to OrmThree
-				webview.postMessage({
-					command: 'showPage',
-					page: 'OrmThree',
-					from: 'ormOne',
-				});
+				post('showPage', 'OrmThree', 'ormOne');
 
 				await deleteUriIfExists(paths.pending);
 				await deleteUriIfExists(paths.notVerified);
+
+				// Clean up listeners and allowed files ONLY on success
 				disposeWizardListeners();
+				FC.remove('schema.prisma');
+				FC.remove('.env');
 			} else {
-				show(`not both modelsOK ${modelsOK} and connOK ${connOK}`);
-				// Build an accurate warning pointing to whichever file(s) failed validation
+				// --- FAILURE PATH ---
 				const problems: string[] = [];
 				let targetUriToFix: vscode.Uri = paths.schema;
 
 				if (!connOK) {
-					show(`.env DATABASE_URL is invalid.`);
 					problems.push('.env DATABASE_URL is invalid.');
+					openFilesInEditorTabs([paths.env]);
 					targetUriToFix = paths.env;
 				}
 				if (!modelsOK) {
-					show(`schema.prisma has no valid models.`);
+					openFilesInEditorTabs([paths.schema]);
 					problems.push('schema.prisma has no valid models.');
 					targetUriToFix = paths.schema;
 				}
-				// show(`never shown -- Please fix the highlighted file and save again (Ctrl+S).`);
+
 				await vscode.window.showWarningMessage(
 					problems.join(' '),
 					{
 						modal: true,
-						detail: 'Please fix the highlighted file and save again (Ctrl+S).',
+						detail: 'Please fix the file and save again (Ctrl+S).',
 					},
 					'OK'
 				);
 
-				// Mark the invalid document dirty with a harmless space so VS Code lets them re-save
+				// Make the invalid document dirty by appending a space at the END (safe)
 				const openDoc = vscode.workspace.textDocuments.find((doc) => doc.uri.toString() === targetUriToFix.toString());
 				if (openDoc) {
 					const edit = new vscode.WorkspaceEdit();
-					edit.insert(openDoc.uri, new vscode.Position(0, 0), ' ');
+					const lastLine = openDoc.lineAt(openDoc.lineCount - 1);
+					const position = new vscode.Position(lastLine.range.end.line, lastLine.range.end.character);
+					edit.insert(openDoc.uri, position, ' ');
 					await vscode.workspace.applyEdit(edit);
 				}
-			}
-			// show(`[ormOne] FC.delete ${fileName}`);
-			if (!FC.remove(fileName)) {
-				throw new Error(`could not remove from allowed ${fileName}`);
+
+				// NOTE: We deliberately DO NOT call FC.remove() here.
+				// We must keep the file "allowed" so the next save triggers this listener again.
 			}
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : String(err);
@@ -310,29 +299,24 @@ export async function setupOrmOneMessageHandler(
 	const messageListener = webview.onDidReceiveMessage(async (msg) => {
 		switch (msg.command) {
 			case 'checkOnPendingFile':
-				// show(`[ormOne] case checkOnPendingFile`);
+				show(`[ormOne] case checkOnPendingFile`);
 				await handleCheckOnPendingFile();
 				break;
 
-			case 'installPrisma':
-				{
-					// show(`[ormOne] calling installPrisma`);
-					const result = await handleInstallPrisma(msg);
-					// show(`[ormOne] after installPrisma ${result.success}`);
-					webview.postMessage({
-						command: 'prismaInstallStatus',
-						result: result,
-					});
-					if (!result.success) {
-						throw new Error('Prisma install failed');
-					}
-					webview.postMessage({
-						command: 'showConfigRequired',
-						action: 'post-command openSchemaEnvInEditor',
-					});
+			case 'installPrisma': {
+				// show(`[ormOne] calling installPrisma`);
+				const result = await handleInstallPrisma(msg);
+				// show(`[ormOne] after installPrisma ${result.success}`);
+				post('prismaInstallStatus', JSON.stringify(result));
+				if (!result.success) {
+					throw new Error('Prisma install failed');
 				}
+				// this post is handed by App.svelte as it has its command label
+				post('showConfigRequired', 'post-command openSchemaEnvInEditor');
+
 				break;
-			case 'resumeOnConfigRequired':
+			}
+			case 'resumeOnConfigRequired': {
 				FC.allowe = [paths.schema, paths.env];
 				const openResult = await openSchemaAndEnvFiles();
 				// show(`[ormOne] after openSchemaAndEnvFiles enabledWizard ${FC.enabled.toString()}`);
@@ -344,16 +328,13 @@ export async function setupOrmOneMessageHandler(
 				}
 
 				break;
-
+			}
 			case 'checkDbParams': {
 				// show(`[ormOne] case checkDbParams`);
 				// local scope
 				const dbParams: DbParams = msg.dbParams as DbParams;
 				const res = await getDbParamsStatus(dbParams);
-				webview.postMessage({
-					command: 'dbParamsStatus',
-					dbParamsStatus: res.stdout || res.error?.message || '',
-				});
+				post('dbParamsStatus', res.stdout || res.error?.message || '');
 				// show(`[ormOne] post dbParamsStatus to OrmOne`);
 				break;
 			}
@@ -382,10 +363,7 @@ export async function setupOrmOneMessageHandler(
 					});
 				}
 
-				webview.postMessage({
-					command: 'deleteDbObjectsResult',
-					message: returnMsg,
-				});
+				post('deleteDbObjectssResult', returnMsg);
 				break;
 			}
 
@@ -426,7 +404,7 @@ export async function setupOrmOneMessageHandler(
 // we start from here
 async function handleCheckOnPendingFile() {
 	// show(`[ormOne] handleCheckOnPendingFile entry point`);
-	const hasPending = (await isFile(paths.pending)) || (await isFile(paths.notVerified));
+	const hasPending = await isFile(paths.pending); // || (await isFile(paths.notVerified));
 	if (hasPending) {
 		// must be first .env then schema as the windows would be split, which made two docs
 		// and closing duplicate fires onsave so onDidSaveTextDocument calls parsePrismaSchema
@@ -437,7 +415,7 @@ async function handleCheckOnPendingFile() {
 		if (!result.success) {
 			console.error('[ormOne] openinEditor failed', result);
 		} else {
-			webview.postMessage({ command: 'pending-found-editor-loaded-schema-env' });
+			post('pending-found', 'editor should load schema nad env');
 		}
 	}
 }
@@ -452,12 +430,12 @@ async function ensureSvelteKitSynced(root: vscode.Uri): Promise<void> {
 		});
 
 		// show('[ormOne] SvelteKit sync succeeded.');
-		if (result.stdout) {
-			show(result.stdout);
-		}
-		if (result.stderr) {
-			show(result.stderr);
-		}
+		// if (result.stdout) {
+		// 	show(result.stdout);
+		// }
+		// if (result.stderr) {
+		// 	show(result.stderr);
+		// }
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
 		show(`[ormOne] ensureSvelteKitSynced failed: ${message}`);
@@ -477,10 +455,7 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 		dbParams.port = Number((dbParams as any).dbPort || dbParams.port) || 5432;
 
 		// 1. Install packages
-		webview.postMessage({
-			command: 'prismaInstallStart',
-			message: 'Installing packages...',
-		});
+		post('installStart', 'Installing packages...');
 
 		const installResult = await installPackages();
 		if (!installResult.success) {
@@ -492,10 +467,7 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 		// }
 		await ensureSvelteKitSynced(paths.root);
 		// 2. Run prisma init
-		webview.postMessage({
-			command: 'prismaInit',
-			message: 'Initiating Prisma ORM...',
-		});
+		post('prismaInit', 'Initiating Prisma ORM...');
 		// show(`[ormOnoe] before runPrismaInit paths.root.fsPath ${paths.root.fsPath}`);
 
 		const initResult = await runPrismaInit();
@@ -509,22 +481,21 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 
 		// show(`before cleanupPrismaSkillFolders`);
 		// Clean up Prisma CLI generated AI skill folders so they don't clutter the user's repo
+		post(progress, 'clearing prisma skill folders');
 		await cleanupPrismaSkillFolders();
 
 		// show(`before configureEnvFile`);
 		// 3. Configure .env
+		post(progress, 'configuring .env file with DATABASE_URL');
 		await configureEnvFile(dbParams);
 
 		// 4. Create Role + Database (if admin credentials provided)
 		if (dbParams.adminName && dbParams.adminPwd) {
+			post(progress, `creating Role ${dbParams.owner} and DB ${dbParams.name}`);
 			const dbResult = await createRoleAndDatabase(dbParams);
 			if (!dbResult.success) {
 				// show(['installPackages', 'error', dbResult.stderr, JSON.stringify(dbResult.error, null, 2)]);
-				webview.postMessage({
-					command: 'prismaInstallError',
-					message: 'Failed to create PostgreSQL role/database',
-					error: dbResult.error?.message,
-				});
+				post('prismaInstallError', 'Failed to create PostgreSQL role/database', dbResult.error?.message);
 				// TODO should we throw an error, return dbResult or ignore?
 			}
 			// else {
@@ -533,15 +504,13 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 		}
 		// show(`[ormOne] postMessage to OrmOne openFilesInEditor`);
 		// 5. Open schema.prisma and .env in Editor tabs & write pending marker
-		webview.postMessage({
-			command: 'openFilesInEditor',
-			message: 'Opening schema.prisma and .env DATABASE_URL in Editor...',
-		});
+		post('openFilesInEditor', 'Opening schema.prisma and .env DATABASE_URL in Editor...');
 
 		// show(`[ormOne] info panel display: next is openinEditor`);
 		// from this point of installation we ask for handling two files
 		// schema.prisma and database_url from .env file
 		// show(`[ormOne] openinEditor OK now createPendingFile`);
+		post(progress, `creating pending file`);
 		await createPendingFile();
 		// 		const answer = await vscode.window.showInformationMessage(
 		// 			`Configuration Required`,
@@ -569,10 +538,7 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 		// if user close in order to prepare schema and connection string
 		// on restart extension should know to start with opening files in editor
 
-		webview.postMessage({
-			command: 'prismaInstallSuccess',
-			message: 'Prisma ORM initialized. Please review schema.prisma and .env',
-		});
+		post('prismaInstallSuccess', 'Prisma ORM initialized. Please review schema.prisma and .env');
 
 		// show(`[ormOne] handleInstallPrisma exit success is true`);
 		result.setSuccess(true);
@@ -581,11 +547,7 @@ async function handleInstallPrisma(msg: any): Promise<CommandResultTracker<boole
 		const message = err instanceof Error ? err.message : String(err);
 		console.error('[ormOne] handleInstallPrisma error:', message);
 		show([`[ormOne] error`, message]);
-		webview.postMessage({
-			command: 'prismaInstallError',
-			message: 'Installation failed',
-			error: message,
-		});
+		post('prismaInstallError', 'Installation failed', message);
 
 		result.setSuccess(false);
 		result.stderr = message;
@@ -599,18 +561,12 @@ async function prismaMigrateAndGenerate(): Promise<CommandResultTracker<boolean>
 	try {
 		// show(`[ormOne] prismaMigrateAndGenerate entry`);
 		const args = getPrismaCommandArgs();
-		webview.postMessage({
-			command: 'prismaMigrate',
-			message: 'schema.prisma is valid. Migrating schema models to database...',
-		});
+		post('prismaMigrate', 'schema.prisma is valid. Migrating schema models to database...');
 		// show(`[ormOne] prismaMigrate`);
 		let result = await executeCommand('pnpm', args.migrate);
 
 		if (result.success) {
-			webview.postMessage({
-				command: 'prismaGenerate',
-				message: 'schema.prisma is valid. Generating supporting modules...',
-			});
+			post('prismaGenerate', 'schema.prisma is valid. Generating supporting modules...');
 			// show(`[ormOne] Prisma init command  pnpm {JSON.stringify(args.init)}, Working directory ${paths.root.fsPath}]`);
 			result = await executeCommand('pnpm', args.generate);
 			// show(`[ormOne] prisma generate`);
@@ -618,12 +574,12 @@ async function prismaMigrateAndGenerate(): Promise<CommandResultTracker<boolean>
 
 		if (!result.success) {
 			show(`[ormOne] prisma migrate and generate failed`);
-			console.error('[ormOne] prisma migrate and generate failed', result);
+			post('prismaInstallError', 'prisma migrate and generate failed');
 		}
 		return result;
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
-		console.error('[ormOne] prismaMigrateAndGenerate error:', msg);
+		post('prismaInstallError', 'prisma Migrate and Generate failed:', msg);
 		const fail = new CommandResultTracker<boolean>(false);
 		fail.error = err instanceof Error ? err : new Error(msg);
 		return fail;
@@ -740,11 +696,7 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 	for (const addPackages of [['prepare'], ['add', '-D', ...allowBuildFlags, ...devPackages], ['add', ...packages]]) {
 		const pkgsType = addPackages[1] === '-D' ? 'devDependencies' : 'dependencies';
 		if (addPackages[0] !== 'prepare') {
-			webview.postMessage({
-				command: 'prismaCategory',
-				category: pkgsType,
-				numberOfPackages: addPackages.length,
-			});
+			post('Category', `installing ${pkgsType}`, addPackages.length);
 			// show(`[ormOne] installPackages loop ${pkgsType} ${addPackages.length}`);
 		}
 		result.command = `installing ${addPackages[2]}`;
@@ -760,13 +712,12 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 				// if (typeof computedPercent !== 'number' || isNaN(computedPercent)) {
 				// 	computedPercent = ''; // Safe fallback progress indicator
 				// }
-				webview.postMessage({
-					command: 'prismaProgress',
-					// percent: computedPercent,
-					message: p.done ? 'Finalizing package installation...' : `Installing ${pkgsType} packages...`,
-					rawLine: p.rawLine,
-				});
-				show(`[ormOne] onProgress ${p.rawLine}`);
+				post(
+					progress,
+					p.done ? 'Finalizing package installation...' : `Installing ${pkgsType} packages...`,
+					`${pkgsType} ${p.rawLine}`
+				);
+				show(p.rawLine);
 			},
 			onStdout: (text) => {
 				// show(`[ormOne] installPackages onStdout ${text}`);
@@ -811,10 +762,7 @@ async function executeCommand(engine: string, args: string[]): Promise<CommandRe
 		// 	show(`[ornOne] executeCommand stderr: ${stdout}`);
 		// }
 
-		webview.postMessage({
-			command: 'prismaLog',
-			text: [stdout, stderr].filter(Boolean).join('\n') || 'Done',
-		});
+		post('prismaLog', [stdout, stderr].filter(Boolean).join('\n') || 'Done');
 
 		// execFileAsync resolved: process exited successfully.
 		result.setSuccess(true);
@@ -838,7 +786,7 @@ async function runPrismaInit(): Promise<CommandResultTracker<boolean>> {
 		// show(`[ornOne] runPrismaInit entry point`);
 
 		const args = getPrismaCommandArgs();
-
+		post('category', 'prismainit');
 		// show(`[onrOne] Prisma init command  pnpm ${JSON.stringify(args.init)} Working directory ${paths.root.fsPath}`);
 		const cmdRes = await executeCommand('pnpm', args.init);
 
@@ -852,6 +800,7 @@ async function runPrismaInit(): Promise<CommandResultTracker<boolean>> {
 		} else {
 			result.stderr = String(err);
 		}
+		post('prismaInstallError', 'prisma init failed');
 		result.setSuccess(false);
 		show(`runPrismaInit ${String(err)}`);
 		handleTryCatch(err, 'runPrismaInit');
@@ -933,10 +882,7 @@ async function createRoleAndDatabase(db: DbParams): Promise<CommandResultTracker
 		return result;
 	}
 
-	webview.postMessage({
-		command: 'createRoleAndDb',
-		message: `Creating role ${db.owner} and database ${db.name}`,
-	});
+	post('createRoleAndDb', `Creating role ${db.owner} and database ${db.name}`);
 
 	const client = new Client({
 		host: db.host || 'localhost',
@@ -1066,50 +1012,53 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 	}
 	result.setSuccess(true);
 	try {
-		// NOTE when splitting a pane with schema.prismsa a duplicate schema.prisma
-		// document is created, and when closing it onDidCloseDocument or
-		// onDidSaveTextDocument could fire or even on unrelated user's  document so prevent that
+		// NOTE: Prevent duplicate schema.prisma document issues
 		FC.enabled = false;
-		// 1. Open schema.prisma in ViewColumn.One (the same group as the Webview panel).
-		// This pushes Webview into a background tab in the top tab bar.
-		// show(`[ormOne] openSchemaEnv schema.prisma`);
-		const schemaDoc = await vscode.workspace.openTextDocument(paths.schema);
 
+		// 1. Open schema.prisma in ViewColumn.Beside (usually ViewColumn.Two)
+		const schemaDoc = await vscode.workspace.openTextDocument(paths.schema);
 		await vscode.window.showTextDocument(schemaDoc, {
 			viewColumn: vscode.ViewColumn.Beside,
 			preserveFocus: false,
 			preview: false, // Keeps schema.prisma pinned as a permanent tab
 		});
 
-		// show(`[ormOne] openSchemaEnv split editor down`);
+		// --- MAKE schema.prisma DIRTY ---
+		const schemaEdit = new vscode.WorkspaceEdit();
+		const schemaLastLine = schemaDoc.lineAt(schemaDoc.lineCount - 1);
+		const schemaPosition = new vscode.Position(schemaLastLine.range.end.line, schemaLastLine.range.end.character);
+		schemaEdit.insert(schemaDoc.uri, schemaPosition, ' '); // Appends a single space
+		await vscode.workspace.applyEdit(schemaEdit);
+
 		// 2. Split the editor downwards to create a bottom pane
 		await vscode.commands.executeCommand('workbench.action.splitEditorDown');
 
 		// 3. Open .env in the new bottom pane
 		const envDoc = await vscode.workspace.openTextDocument(paths.env);
-		// show(`[ormOne] showTextDocument .env`);
 		const envEditor = await vscode.window.showTextDocument(envDoc, {
 			viewColumn: vscode.ViewColumn.Active,
 			preserveFocus: false,
 			preview: false,
 		});
 
-		// show(`[ormOne] openSchemaEnv close others`);
-		// 4. splitting an editor keeps another copy of the same file in new window
-		// close others acting only on this window so others is a splitted file
+		// --- MAKE .env DIRTY ---
+		const envEdit = new vscode.WorkspaceEdit();
+		const envLastLine = envDoc.lineAt(envDoc.lineCount - 1);
+		const envPosition = new vscode.Position(envLastLine.range.end.line, envLastLine.range.end.character);
+		envEdit.insert(envDoc.uri, envPosition, ' '); // Appends a single space
+		await vscode.workspace.applyEdit(envEdit);
+
+		// 4. Close others acting only on this window so others is a splitted file
 		await vscode.commands.executeCommand('workbench.action.closeOtherEditors');
 
-		// show(`[ormOne] openSchemaEnv scroll to DATABASE_URL string`);
 		// 5. Scroll directly to the DATABASE_URL line so it is centered in the thin pane
 		const text = envDoc.getText();
-		//show(text)
-		const matchIndex = text.indexOf('DATABASE_URL'); // get line index to scroll there
+		const matchIndex = text.indexOf('DATABASE_URL');
 		if (matchIndex !== -1) {
-			//show(`DATABASE_URL index ${matchIndex}`)
 			const pos = envDoc.positionAt(matchIndex);
 			envEditor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
 		} else {
-			show(`conuld not find DATABASE_URL in .env`);
+			show(`could not find DATABASE_URL in .env`);
 		}
 
 		// 6. Shrink the bottom (.env) pane height to its minimum (~3-4 lines)
@@ -1118,25 +1067,23 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 		}
 		await scrollToBottom(envEditor);
 
-		// show(`[ormOne] squize OrmOne panel for more stacked schema/env space`);
-		// squise ormOne panel width to make more room for schema and env panes
-		for (let i = 0; i < 6; i++) {
-			await vscode.commands.executeCommand('workbench.action.decreaseViewWidth');
+		// 7. Focus the Webview panel (ViewColumn.One) to shrink its width
+		if (activePanel) {
+			activePanel.reveal(vscode.ViewColumn.One, false);
+
+			// Small delay to ensure VS Code registers the focus change to the webview group
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			// Shrink OrmOne panel width to make more room for schema and env panes
+			for (let i = 0; i < 6; i++) {
+				await vscode.commands.executeCommand('workbench.action.decreaseViewWidth');
+			}
 		}
 
-		// show(`[ormOne] OrmOne.svelte panel to get narrower`);
-		// TODO I had the code to set focus on PANEL not on document
-		// and a code to shrink it 6 times as Edito has no ability to set itssize
-		// but I lost the code and do not remeber how I did it, so CA please help here
-		// show(`[ormOne] focus OrmOne panel`);
-		activePanel?.reveal(vscode.ViewColumn.One, false);
-
-		// show(`[ormOne] narrow OrmOne panel`);
-		for (let i = 0; i < 6; i++) {
-			await vscode.commands.executeCommand('workbench.action.decreaseViewWidth');
-		}
-		// 7. Return focus back up to schema.prisma
-		await vscode.commands.executeCommand('workbench.action.focusFirstEditorGroup');
+		// 8. Return focus back to schema.prisma (which is in ViewColumn.Beside / Two)
+		await vscode.commands.executeCommand('workbench.action.focusSecondEditorGroup');
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
 		vscode.window.showErrorMessage(`Failed to open files: ${msg}`);
@@ -1144,12 +1091,13 @@ async function openSchemaAndEnvFiles(): Promise<CommandResultTracker<boolean>> {
 		result.error = err as Error;
 		result.stderr = msg;
 	}
-	FC.enabled = true; // for allowed documents registered in FC
+	show(`FC is allowed schema ${FC.isAllowed(paths.schema)} env ${FC.isAllowed(paths.env)}`);
+	FC.enabled = true; // Re-enable for allowed documents registered in FC
 	return result;
 }
 
 async function focusEditor(uri: vscode.Uri) {
-	show(`focusEditor ${fname(uri)}`);
+	// show(`focusEditor ${fname(uri)}`);
 	const document = await vscode.workspace.openTextDocument(uri);
 	await vscode.window.showTextDocument(document, {
 		preview: false,
@@ -1176,7 +1124,7 @@ function enableWizard(uris: vscode.Uri[]) {
 // on Prisma generated sample if it was the first document and we got no models
 
 async function openFilesInEditorTabs(uris: vscode.Uri[]): Promise<CommandResultTracker<boolean>> {
-	show(`openinEditor entry ${uris.length} ${uris[0].fsPath}`);
+	// (`openinEditor entry ${uris.length} ${uris[0].fsPath}`);
 	const result = new CommandResultTracker<boolean>(true);
 	if (!FC.enabled) {
 		show(`[ormOne] openinEditor wizard is disabled 0 ${uris[0].fsPath}`);
@@ -1197,13 +1145,13 @@ async function openFilesInEditorTabs(uris: vscode.Uri[]): Promise<CommandResultT
 				return result;
 			}
 			result.setSuccess(true);
-			show(`openinEditor ${filename}`);
+			// (`openinEditor ${filename}`);
 			// TODO examine if connection string should be opened below and make it
 			// lower to make more room for schema and what about the main page?
 			// should we shrink it to just tab after short amont of time
 
 			if (filename === 'schema.prisma') {
-				show(`open schema.prisma with showTextDocument`);
+				// (`open schema.prisma with showTextDocument`);
 				editor = await vscode.window.showTextDocument(uri, {
 					preview: false,
 					preserveFocus: false,
@@ -1251,7 +1199,7 @@ async function openFilesInEditorTabs(uris: vscode.Uri[]): Promise<CommandResultT
 				return result;
 			}
 
-			show(`[ormOne] make file dirty to be saved -- begin`);
+			// (`[ormOne] make file dirty to be saved -- begin`);
 			// Nudge the editor buffer slightly so VS Code marks it ready for user edits/saves
 			await editor.edit((eb) => eb.insert(new vscode.Position(0, 0), ' '), {
 				undoStopBefore: false,
@@ -1267,7 +1215,7 @@ async function openFilesInEditorTabs(uris: vscode.Uri[]): Promise<CommandResultT
 			show(`[ormOne] make file dirty to be saved -- end`);
 		}
 
-		show(`[ormOne] openinEditor set focus on ${fname(uris[0])}`);
+		// (`[ormOne] openinEditor set focus on ${fname(uris[0])}`);
 		focusEditor(uris[0]); // schema or a single opened file
 		result.command = JSON.stringify(uris.map((u) => u.toString()));
 	} catch (err: unknown) {
@@ -1280,6 +1228,13 @@ async function openFilesInEditorTabs(uris: vscode.Uri[]): Promise<CommandResultT
 	return result;
 }
 
+// function isConnectionStringOK(url: string): boolean {
+// 	// Supports optional single or double quotes around the connection URL
+// 	const regex = /^\s*DATABASE_URL\s*=\s*.+/m;
+// 	const match = url.match(regex);
+
+// 	return MATCH ? true : false;
+// }
 function isConnectionStringOK(url: string): boolean {
 	// Supports optional single or double quotes around the connection URL
 	const regex =
@@ -1297,25 +1252,81 @@ function isConnectionStringOK(url: string): boolean {
 	}
 	return true;
 }
+// type TDBResult = { success: boolean; attr: string; message: string | number | TDBAttrs };
+// export function validateDatabaseUrl(envContent: string): TDBResult {
+// 	const lineMatch = envContent.match(/^\s*DATABASE_URL\s*=?\s*(.*)$/m);
+// 	if (!lineMatch) {
+// 		return {
+// 			success: false,
+// 			attr: 'DATABASE_URL missing',
+// 			message: 'Not found in .env file',
+// 		};
+// 	}
+// 	const regex =
+// 		/^\s*DATABASE_URL\s*=\s*["']?(?<provider>[^:]*):\/\/(?<user>[^:]*):(?<password>[^@]*)@(?<host>[^:]*):(?<port>[^/]*)\/(?<database>[^?"'\s]*)/m;
+// 	const match = envContent.match(regex);
 
+// 	// ⚠️ GUARD: without this, a totally malformed URL makes match null,
+// 	// and every key gets reported as "empty" — misleading the user.
+// 	if (!match?.groups) {
+// 		return {
+// 			success: false,
+// 			attr: 'Invalid DATABASE_URL format',
+// 			message: 'Expected: provider://user:password@host:port/database',
+// 		};
+// 	}
+// 	const DB_KEYS = ['provider', 'user', 'password', 'host', 'port', 'database'] as const;
+// 	const emptyKeys = DB_KEYS.filter((k) => !match.groups![k]?.trim());
+// 	if (emptyKeys.length > 0) {
+// 		return {
+// 			success: false,
+// 			attr: 'Incomplete DATABASE_URL',
+// 			message: `Cannot be empty:\n${emptyKeys.map((k) => '  • ' + k).join('\n')}`,
+// 		};
+// 	}
+
+// 	// (typo fixed: was 'DATAVASE_URL')
+// 	return { success: true, attr: 'DATABASE_URL valid', message: match.groups as TDBAttrs };
+// }
 async function areSchemaAndEnvOK(): Promise<{ modelsOK: boolean; connOK: boolean }> {
 	try {
-		show(`[ormOne] areSchemaAndEnvOK entry check`);
+		// (`[ormOne] areSchemaAndEnvOK entry check`);
 		const schemaContent = await readUriText(paths.schema);
 		// show(schemaContent, multLine); // true
 		const envContent = await readUriText(paths.env);
 
 		const { models, enums } = await parsePrismaSchema(schemaContent);
-		show(`[ormOne] schemaParsed successfully`);
+		// (`[ormOne] schemaParsed successfully`);
+		// const tdbResult = validateDatabaseUrl(envContent);
+
 		const connOK = isConnectionStringOK(envContent);
 		const modelsOK = Object.keys(models).length > 0;
-		show(`[ormOne] validation model/connect ${modelsOK} ${connOK}`);
+		// (`[ormOne] validation model/connect ${modelsOK} ${connOK}`);
 
 		if (modelsOK && connOK) {
-			show(`[ormOne] sending models/enums to extension.ts`);
+			// (`[ormOne] sending models/enums to extension.ts`);
 			holdModelsAndEums(models, enums);
+			FC.remove('schema.prisma');
+			FC.remove('.env');
 		} else {
 			show(`failed to send models ${JSON.stringify(models)}`);
+			// 			const modelErr = modelsOK ? '' : 'Schema.prisma validation failed';
+			// 			const connErr = connOK
+			// 				? ''
+			// 				: `DATABASE_URL validation failed
+			// ${tdbResult.attr}
+			// ${tdbResult.message}
+			// `;
+			// 			await vscode.window.showInformationMessage(
+			// 				`Validation Failed`,
+			// 				{
+			// 					modal: true,
+			// 					detail: `${modelErr}
+			// ${connErr}
+			// `,
+			// 				},
+			// 				'OK'
+			// 			);
 		}
 		return { modelsOK, connOK };
 	} catch (err: unknown) {
