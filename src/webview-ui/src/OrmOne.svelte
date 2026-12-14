@@ -424,23 +424,28 @@
 					// prismaProgressMsgEl.innerText += '\n' + msg.rawline;
 					progressMsg = msg.payload;
 					if (progressPercents + progressStep <= 100) progressPercents += progressStep;
-					// messageToContainer
+					messageToContainer('devDependencies', msg.rest);
 					break;
 
 				case 'prismaInit':
-					currentTask = msg.payload;
+					currentTask = msg.command;
+					progressMsg = msg.payload;
 					progressPercents = 0;
 					break;
-
+				case 'executing':
+					progressMsg = `${msg.payload} ${msg.rest}`;
+					messageToContainer('dependencies', msg.rest);
+					break;
 				case 'prismaMigrate':
 				case 'prismaGenerate':
 					currentTask = msg.command;
 					progressMsg = msg.payload;
+					messageToContainer('Prisma ORM', msg.payload + msg.rest);
 					break;
 
 				case 'prismaInstallError':
 					isInstalling = false;
-					statusMessage = msg.payload + ' - ' + msg.error;
+					statusMessage = msg.payload + ' - ' + msg.rest;
 					tooltip.show({ x: 100, y: 100 }, msg.payload, 0, 'right', { color: 'crimson', backgroundColor: '#ebc7c7' });
 					break;
 
@@ -492,16 +497,6 @@
 	});
 
 	let renderContainer = $derived(container['node_modules'].length > 0);
-	// function closeTheApp() {
-	// 	//// console.log(
-	// 	//   '[OrmOne] closetheApp',
-	// 	//   vscode ? 'vscode is defined' : 'vscode is undefined',
-	// 	// )
-	// 	vscode.postMessage({
-	// 		command: 'close',
-	// 		payload: 'close the extension',
-	// 	});
-	// }
 	function testIsInstalling() {
 		isInstalling = !isInstalling;
 		toggleInstalling(isInstalling);
@@ -524,10 +519,7 @@
 		{/key}
 	</div>
 {/if}
-<!-- <pre style="z-index:200;border:2px solid yellow;">
-DB params from input boxes
-{JSON.stringify(db_, null, 2)}
-</pre> -->
+
 <div class="db-params-block">
 	<details bind:open={isOpen} class:hidden={isInstalling} style="z-index:2;cursor:pointer;">
 		<summary class="summary">Parameters for Creating Database </summary>

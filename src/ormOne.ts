@@ -4,7 +4,7 @@ import { Client } from 'pg';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { runCommandStream } from './run-command-stream.js';
-import { CommandResultTracker, holdModelsAndEums, isFile, show } from './extension.js';
+import { CommandResultTracker, holdModelsAndEums, isFile, readFileContent, show } from './extension.js';
 import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
 import { anyMissing } from './webview-ui/src/lib/utils/helpers.browser.js';
 import { FC } from './webview-ui/src/lib/utils/FC.js';
@@ -26,15 +26,21 @@ interface DbParams {
 	adminPwd?: string;
 }
 
-interface DatabaseConfig {
+type DBUrl = {
 	provider: string;
 	user: string;
 	password: string;
 	host: string;
-	port: string;
+	port: string | number;
 	database: string;
-}
-
+};
+type ClientConfig = {
+	user: string;
+	password: string;
+	host: string;
+	port: string | number;
+	database: string;
+};
 interface DropTarget {
 	admin: string;
 	password: string;
@@ -54,6 +60,9 @@ type TPrismaCommandArgs = {
 let paths: TPaths;
 let webview: vscode.Webview;
 
+// important for restarting on phase two to avoid creating role and db
+let pendingFound = false;
+let dbMigrated = false;
 let models: Models | undefined = undefined;
 let enums: TEnums | undefined = undefined;
 // ====================== Uri File Helpers ======================
@@ -83,12 +92,12 @@ async function deleteUriIfExists(uri: vscode.Uri): Promise<void> {
 	}
 }
 const progress = 'progress';
-function post(command: string, payload: string | number | boolean, error?: string | number) {
-	if (error) {
+function post(command: string, payload: string | number | boolean, rest?: string | number) {
+	if (rest) {
 		webview.postMessage({
 			command,
 			payload,
-			error,
+			rest,
 		});
 	} else {
 		webview.postMessage({
@@ -195,20 +204,20 @@ export async function setupOrmOneMessageHandler(
 
 				if (!connOK) {
 					problems.push('.env DATABASE_URL is invalid.');
-					openFilesInEditorTabs([paths.env]);
-					targetUriToFix = paths.env;
+					// openFilesInEditorTabs([paths.env]);
+					// targetUriToFix = paths.env;
 				}
 				if (!modelsOK) {
-					openFilesInEditorTabs([paths.schema]);
+					// openFilesInEditorTabs([paths.schema]);
+					// targetUriToFix = paths.schema;
 					problems.push('schema.prisma has no valid models.');
-					targetUriToFix = paths.schema;
 				}
 
 				await vscode.window.showWarningMessage(
 					problems.join(' '),
 					{
 						modal: true,
-						detail: 'Please fix the file and save again (Ctrl+S).',
+						detail: 'Oen and fix the file and save it again.',
 					},
 					'OK'
 				);
@@ -286,7 +295,7 @@ export async function setupOrmOneMessageHandler(
 	// 					console.error('[ormOne] openinEditor failed', openRes);
 	// 				}
 	// 			} else {
-	// 				await createPendingSchemaVerified();
+	// 				await createPendingVerify();
 	// 			}
 	// 		}
 	// 	} catch (err: unknown) {
@@ -302,7 +311,11 @@ export async function setupOrmOneMessageHandler(
 				show(`[ormOne] case checkOnPendingFile`);
 				await handleCheckOnPendingFile();
 				break;
-
+			case 'clearPendingState':
+				await deleteUriIfExists(paths.pending);
+				await deleteUriIfExists(paths.notVerified);
+				show(`pending and notVerified files deleted`);
+				break;
 			case 'installPrisma': {
 				// show(`[ormOne] calling installPrisma`);
 				const result = await handleInstallPrisma(msg);
@@ -404,8 +417,21 @@ export async function setupOrmOneMessageHandler(
 // we start from here
 async function handleCheckOnPendingFile() {
 	// show(`[ormOne] handleCheckOnPendingFile entry point`);
-	const hasPending = await isFile(paths.pending); // || (await isFile(paths.notVerified));
-	if (hasPending) {
+	pendingFound = await isFile(paths.pending); // || (await isFile(paths.notVerified));
+	show(`[ormOne] check on pending file exists? ${pendingFound}`);
+	if (pendingFound) {
+		show(`pending file exists check for role and db`);
+		const mig = await isDBMigrated();
+		if (mig.roleOK && mig.dbOK) {
+			// NOTE Role and DB should already be created so call OrmThree to ask extension
+			// for models and enums
+			show(`pending found and db already migrated call OrmThree`);
+			post('showPage', 'OrmThree', 'pending found');
+			show(`post show OrmThree command to App.svelte -- when to delete pending file`);
+			return;
+		} else {
+			throw new Error('Could not query Postgres for role and db');
+		}
 		// must be first .env then schema as the windows would be split, which made two docs
 		// and closing duplicate fires onsave so onDidSaveTextDocument calls parsePrismaSchema
 		// on Prisma generated sample if it was the first document and we got no models
@@ -697,7 +723,7 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 		const pkgsType = addPackages[1] === '-D' ? 'devDependencies' : 'dependencies';
 		if (addPackages[0] !== 'prepare') {
 			post('Category', `installing ${pkgsType}`, addPackages.length);
-			// show(`[ormOne] installPackages loop ${pkgsType} ${addPackages.length}`);
+			show(`${pkgsType} ${addPackages.length}`);
 		}
 		result.command = `installing ${addPackages[2]}`;
 		// TODO see if it is of ny use as it list cpmmand add -D all package names
@@ -707,7 +733,7 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 			cwd: paths.root.fsPath,
 			timeoutMs: 10 * 60 * 1000,
 			onProgress: (p) => {
-				// show(`[ormOne] installPackages onProgress ${p.rawLine}`);
+				show(`prl ${p.rawLine}`);
 				// let computedPercent = p.percent || '';
 				// if (typeof computedPercent !== 'number' || isNaN(computedPercent)) {
 				// 	computedPercent = ''; // Safe fallback progress indicator
@@ -720,8 +746,8 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 				show(p.rawLine);
 			},
 			onStdout: (text) => {
-				// show(`[ormOne] installPackages onStdout ${text}`);
-				webview.postMessage({ command: 'prismaLog', type: 'stdout', text });
+				show(`onStdout ${text}`);
+				post('executing', 'pnpm', text);
 			},
 			onStderr: async (text) => {
 				show(`[ornOne] onStderr: ${text}`);
@@ -730,7 +756,7 @@ async function installPackages(): Promise<CommandResultTracker<boolean>> {
 						cwd: paths.root.fsPath,
 					});
 				}
-				webview.postMessage({ command: 'prismaLog', type: 'stderr', text });
+				post('executing', 'pnpm', text);
 			},
 		});
 		if (!result.success) {
@@ -745,6 +771,7 @@ async function executeCommand(engine: string, args: string[]): Promise<CommandRe
 	const result = new CommandResultTracker<boolean>(false);
 
 	try {
+		post('executing', engine, args.join(', '));
 		const { stdout, stderr } = await execFileAsync(engine, args, {
 			cwd: paths.root.fsPath,
 			timeout: 30000,
@@ -753,16 +780,16 @@ async function executeCommand(engine: string, args: string[]): Promise<CommandRe
 		result.stdout = stdout || '';
 		result.stderr = stderr || '';
 
-		// if (stdout) {
-		// 	show(`[ornOne] executeCommand stdout: ${stdout}`);
-		// }
+		if (stdout) {
+			show(`stdout: ${stdout}`);
+		}
 
 		// if (stderr) {
 		// 	console.warn('[ormOne] command stderr:', stderr);
 		// 	show(`[ornOne] executeCommand stderr: ${stdout}`);
 		// }
 
-		post('prismaLog', [stdout, stderr].filter(Boolean).join('\n') || 'Done');
+		post('executing', engine, [stdout, stderr].filter(Boolean).join('\n') || 'Done');
 
 		// execFileAsync resolved: process exited successfully.
 		result.setSuccess(true);
@@ -821,6 +848,49 @@ async function cleanupPrismaSkillFolders(): Promise<void> {
 }
 
 // ====================== PostgreSQL Helpers ======================
+export async function getPGClient(): Promise<Client | null> {
+	show(`[ormOne] getPGClient e.p.`);
+	const envContent = (await readFileContent(paths.env)) as string;
+	show(`[ormOne] read env ${envContent.length}`);
+	const regex =
+		/^\s*DATABASE_URL\s*=\s*["']?[^:]*:\/\/(?<user>[^:]*):(?<password>[^@]*)@(?<host>[^:]*):(?<port>[^/]*)\/(?<database>[^?"'\s]*)/m;
+	const match = envContent.match(regex);
+	if (!match) {
+		show(`[ormOne] regex is null`);
+		return null;
+	}
+	let db = match.groups;
+	if (db) {
+		show(`[ormOne] match.groups ${JSON.stringify(db)}`);
+		return new Client({
+			host: db.host || '127.0.0.1',
+			port: Number(db.port) || 5432,
+			user: db.user,
+			password: db.password,
+			database: db.database,
+		});
+	}
+	return null;
+}
+async function isDBMigrated() {
+	try {
+		show(`[ormOne] isDBMigrated entrry point`);
+		const client = (await getPGClient()) as Client;
+		// const dbName = db.database;
+		// db.database = 'posthres';
+		// const client = new Client(db);
+		await client.connect();
+		show(`[ormOne] isDBMigrated client.connect OK`);
+		const roleOK = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [client.user]);
+		const dbOK = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [client.database]);
+		await client.end();
+		show(`[ormOne] isDBMigrated client.end OK`);
+		return { roleOK, dbOK };
+	} catch (err) {
+		show(`[ormOne] isDBMigrated catch Cannot query Postgres for role and db`);
+		throw new Error('Cannot query Postgres for role and db');
+	}
+}
 
 async function getDbParamsStatus(db: DbParams): Promise<CommandResultTracker<boolean>> {
 	const result = new CommandResultTracker<boolean>(true);
@@ -854,6 +924,7 @@ async function getDbParamsStatus(db: DbParams): Promise<CommandResultTracker<boo
 
 		await client.end();
 		if (validCount === 3) {
+			dbMigrated = true;
 			result.stdout += '\nParams are Valid';
 		}
 	} catch (err: any) {
@@ -1245,7 +1316,7 @@ function isConnectionStringOK(url: string): boolean {
 		return false;
 	}
 
-	for (const v of Object.values(match.groups as Partial<DatabaseConfig>) as string[]) {
+	for (const v of Object.values(match.groups as Partial<DBUrl>) as string[]) {
 		if (!v || v.trim() === '') {
 			return false;
 		}

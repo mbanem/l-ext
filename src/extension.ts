@@ -6,6 +6,7 @@ import { displayWebview } from './webview.js';
 import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
 import { FC } from './webview-ui/src/lib/utils/FC.js';
 import { setupOrmOneMessageHandler } from './ormOne.js';
+import { generateParts } from './partsGenerator.js';
 
 export let paths: TPaths;
 let appName = ''; // set inside getWorkspaceRootUri func
@@ -48,7 +49,7 @@ export function holdModelsAndEums(arg_models: Models, arg_enums: TEnums) {
 	models = arg_models;
 	enums = arg_enums;
 }
-const videoNames = ['PhoneNumber', 'InputText', 'CheckboxGroup', 'RadioGroup', 'ModelsHandler'];
+const videoNames = ['CheckboxGroup', 'InputText', 'ModelsHandler', 'PhoneNumber', 'RadioGroup'];
 
 export const channel = vscode.window.createOutputChannel('CRUD Support');
 export const show = (msg: string | string[], asline: boolean = true) => {
@@ -316,11 +317,13 @@ export async function activate(context: vscode.ExtensionContext) {
 				paths = {
 					root: root,
 					env: vscode.Uri.joinPath(root, '.env'),
-					pending: vscode.Uri.joinPath(root, 'prisma', 'installORMPartTwoPending.txt'),
+					pending: vscode.Uri.joinPath(root, 'prisma', 'pending.txt'),
 					schema: vscode.Uri.joinPath(root, 'prisma', 'schema.prisma'),
 					migrations: vscode.Uri.joinPath(root, 'prisma', 'migrations'),
-					notVerified: vscode.Uri.joinPath(root, 'prisma', 'pendingSchemaVerification.txt'),
+					notVerified: vscode.Uri.joinPath(root, 'prisma', 'pendingVerify.txt'),
 					components: vscode.Uri.joinPath(root, 'src', 'lib', 'components'),
+					utils: vscode.Uri.joinPath(root, 'src', 'lib', 'utils'),
+					styles: vscode.Uri.joinPath(root, 'src', 'lib', 'sryles'),
 				} as TPaths;
 
 				if (!paths) {
@@ -405,13 +408,14 @@ export async function activate(context: vscode.ExtensionContext) {
 								}
 
 								const videoUris = getVideoUris(context, videoNames);
+								channel.append(`videoUris ${JSON.stringify(videoUris, null, 2)}`);
 								panel!.webview.postMessage({
 									command: 'sendingModels',
 									payload: {
 										models,
 										enums,
 										appName,
-										videoUris: videoUris,
+										videoUris,
 									},
 								});
 								FC.allowe = [paths.schema, paths.env];
@@ -421,6 +425,23 @@ export async function activate(context: vscode.ExtensionContext) {
 							}
 
 							// schema = ''; // free up memory by clearing schema string after parsing
+							break;
+
+						case 'CreateCrudSupport':
+							show('[extension] createCRUDSupportPage command sent from OrmThree');
+							const payload = msg.payload;
+							// const payload = msg.payload
+							channel.append(`[extension] got payload', JSON.stringify(payload,null,2)`);
+							show('[extension] calling generateParts payload');
+							channel.append(`${JSON.stringify(payload, null, 2)}`);
+							channel.show();
+							generateParts(context, channel, paths, payload);
+							show('[extension]  sending crudSuportDone');
+							setTimeout(() => {
+								panel!.webview.postMessage({
+									command: 'crudSuportDone',
+								});
+							}, 3000);
 							break;
 						case 'showinfo':
 							show(`[extension] showinfo got a message`);

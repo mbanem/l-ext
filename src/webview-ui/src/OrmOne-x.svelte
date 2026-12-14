@@ -89,7 +89,7 @@
 	// begin of parsing progress rawLine for kind ot output
 	// what does this page do handler
 
-	let isActive = $state(false);
+	// let isActive = $state(false);
 
 	// end of what does this page do handler
 
@@ -694,7 +694,7 @@
 	</div>
 </div>
 
-{#snippet pagePurpose()}
+<!-- {#snippet pagePurpose()}
 	<pre>
     
 This page is shown as the Prisma ORM is not installed in this app.
@@ -719,12 +719,12 @@ installing the other necessary software packages utilizing current
 Package Manager e.g. pnpm.
 
   </pre>
-{/snippet}
-{#if isActive}
+{/snippet} -->
+<!-- {#if isActive}
 	<div class="page-info" style="position:absolute;top:5px;left:0;z-index:200;">
 		{@render pagePurpose()}
 	</div>
-{/if}
+{/if} -->
 
 {#snippet shouldDeleteDbObjects()}
 	<div class="button-wrapper">

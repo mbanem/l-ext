@@ -4,6 +4,15 @@
 	import { onMount, type Component } from 'svelte';
 	import '$lib/styles/themes.scss';
 	import { applyTheme, getIcon, getInitialTheme, type Theme } from '$lib/utils/toggle-theme';
+	import Modal from '$lib/components/ModalDlg.svelte';
+
+	let theme = $state<Theme>('light');
+	function toggleTheme() {
+		theme = theme === 'dark' ? 'light' : 'dark';
+		applyTheme(theme);
+	}
+	theme = getInitialTheme();
+	applyTheme(theme);
 
 	type PageKey = 'OrmOne' | 'OrmThree';
 	type TImports = typeof import('./OrmOne.svelte') | typeof import('./OrmThree.svelte');
@@ -13,38 +22,37 @@
 		OrmThree: () => import('./OrmThree.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
-	type AboutKey = 'AboutOne' | 'AboutThree' | 'ConfigRequired';
-	type AboutImports =
-		| typeof import('./OrmOneAbout.svelte')
-		| typeof import('./OrmThreeAbout.svelte')
-		| typeof import('./ConfigRequired.svelte');
+	type AboutKey = 'OrmOneAbout' | 'OrmThreeAbout' | 'ConfigAbout';
+	type AboutImports = typeof import('./OrmOneAbout.svelte');
 
 	// Matches your PascalCase filenames: OrmOneAbout.svelte & OrmThreeAbout.svelte
 	const aboutPages = {
-		AboutOne: () => import('./OrmOneAbout.svelte'),
-		AboutThree: () => import('./OrmThreeAbout.svelte'),
-		ConfigRequired: () => import('./ConfigRequired.svelte'),
+		OrmOneAbout: () => import('./OrmOneAbout.svelte'),
+		OrmThreeAbout: () => import('./OrmThreeAbout.svelte'),
+		ConfigAbout: () => import('./ConfigAbout.svelte'),
 	} as const satisfies Record<AboutKey, () => Promise<AboutImports>>;
 
 	let isInstalling = $state(false);
 	let key = $state<PageKey>('OrmOne');
-	let akey = $state<AboutKey>('AboutOne');
-	let theme = $state<Theme>('light');
-	let aboutPageActive = $state(false);
+	let akey = $state<AboutKey>('OrmOneAbout');
+	let workerPageActive = $state(false);
 
+	const aboutKeyFor: Record<PageKey, AboutKey> = {
+		OrmOne: 'OrmOneAbout',
+		OrmThree: 'OrmThreeAbout',
+	};
 	// Cache both promises so toggling never re-triggers {#await} or resets form state
 	let currentPagePromise = $derived(pages[key]());
 	let currentAboutPromise = $derived(aboutPages[akey]());
 
 	function toggleAboutPage() {
-		aboutPageActive = !aboutPageActive;
+		if (!workerPageActive) {
+			akey = aboutKeyFor[key]; // ← writes to the real $state
+		}
+		workerPageActive = !workerPageActive;
 	}
 	export function toggleInstalling(installing: boolean) {
 		isInstalling = installing;
-	}
-	function toggleTheme() {
-		theme = theme === 'dark' ? 'light' : 'dark';
-		applyTheme(theme);
 	}
 
 	function getInitialPage(): PageKey {
@@ -62,7 +70,7 @@
 
 	// extension sent from context.globalState
 	let appSettings: TAppSettings = {
-		showConfigRequired: false,
+		showConfigAbout: false,
 		pendingExists: false,
 	};
 	onMount(() => {
@@ -73,8 +81,6 @@
 			return: true,
 		});
 
-		theme = getInitialTheme();
-		applyTheme(theme);
 		key = getInitialPage();
 
 		const handler = (event: MessageEvent) => {
@@ -83,21 +89,27 @@
 				switch (msg.command) {
 					case 'CRUD_Settings':
 						appSettings = msg.settings as TAppSettings;
+						break;
 					case 'showPage': {
 						const payload = msg.payload as PageKey;
 						if (payload in pages) {
 							key = payload;
-							aboutPageActive = false; // Return to main form when switching pages
+							workerPageActive = false; // Return to main form when switching pages
+						}
+						if (msg.error && msg.error === 'pending found') {
+							vscode.postMessage({
+								command: 'clearPendingState',
+							});
 						}
 						break;
 					}
 					case 'prismaInitDone':
 						key = 'OrmThree';
-						aboutPageActive = false;
+						workerPageActive = false;
 						break;
-					case 'showConfigRequired':
-						akey = 'ConfigRequired';
-						aboutPageActive = true;
+					case 'showConfigAbout':
+						akey = 'ConfigAbout';
+						workerPageActive = true;
 						break;
 				}
 			} catch (err: unknown) {
@@ -118,14 +130,11 @@
 			payload: 'close the extension',
 		});
 	}
-	// function showConfigRequired() {
-	// 	akey = (akey === 'AboutOne' ? 'ConfigRequired' : 'AboutOne') as AboutKey;
-	// }
 </script>
 
 <nav>
 	<button class="button" style="width:12rem;" onclick={toggleAboutPage} disabled={isInstalling}>
-		{aboutPageActive ? `Back to ${key}` : `About This ${key} Page`}
+		{workerPageActive ? `Back to ${key}` : `About This ${key} Page`}
 	</button>
 
 	<button class="button push-right" style="width:5rem;" onclick={closeTheApp}>
@@ -136,17 +145,17 @@
 	</button>
 </nav>
 <!-- Worker Pages -->
-<div class="main" class:hidden={aboutPageActive}>
+<div class="main" class:hidden={workerPageActive}>
 	{#await currentPagePromise}
 		<div>Loading page...</div>
 	{:then module}
-		<module.default {toggleInstalling} {toggleAboutPage} />
+		<module.default {toggleInstalling} />
 	{:catch error}
 		<div>Error: {error.message || String(error)}</div>
 	{/await}
 </div>
 <!-- About Pages -->
-<div class="about-page" class:hidden={!aboutPageActive}>
+<div class="about-page" class:hidden={!workerPageActive}>
 	{#await currentAboutPromise}
 		<div>Loading page...</div>
 	{:then aboutModule}

@@ -1,83 +1,150 @@
-<div class="about-guide">
-	<section>
-		<h4>Overview</h4>
+<script lang="ts">
+	import { vscode } from '$lib/utils/helpers.browser';
+
+	let rbGroup = $state('show');
+
+	function setHideGuide(toShow: boolean) {
+		vscode.postMessage({
+			command: 'updateSettings',
+			settings: { OrmOneAbout: toShow },
+		});
+	}
+</script>
+
+<div class="top-title">OrmOneAbout Database and Prisma Initialization</div>
+
+<div class="main">
+	<div class="left-column">
+		<div class="title">Database Parameters</div>
 		<p>
-			This step configures your PostgreSQL connection parameters and prepares your project for Prisma ORM
-			initialization.
+			Define your PostgreSQL connection details here. Enter the database name, owner credentials, host settings, port to
+			establish the foundation for your application's data layer and admin credentials for managing database.
 		</p>
-	</section>
 
-	<section>
-		<h4>Steps to Complete</h4>
-		<ol>
-			<li>
-				<strong>Enter Database Parameters:</strong> Expand <em>Parameters for Creating Database</em> and fill in your host,
-				port, database name, user, and password.
-			</li>
-			<li>
-				<strong>Verify Connection:</strong> Click <em>Verify Params with Postgres</em> to test your credentials and check
-				for existing database objects.
-			</li>
-			<li>
-				<strong>Resolve Conflicts (if prompted):</strong> If existing tables or schemas conflict with a clean setup, use the
-				option to drop existing database objects before proceeding.
-			</li>
-			<li>
-				<strong>Initialize Prisma:</strong> Once parameters are validated, start the installation to generate your
-				<code>prisma/schema.prisma</code> and environment configuration.
-			</li>
-		</ol>
-	</section>
+		<div class="title">Verification & Cleanup</div>
+		<p>
+			Click 'Verify Params with Postgres' to test your connection. If conflicting databases or roles already exist, a
+			secure dialog appears, allowing you to selectively drop them. This ensures a clean slate before initialization
+			begins.
+		</p>
 
-	<section class="note">
-		<strong>Note:</strong> Navigation and help controls are temporarily disabled while database initialization is running.
-	</section>
+		<div class="title">Dependencies</div>
+		<p>
+			The 'Install Packages' button triggers the project setup. Check 'Pre-approve common build dependencies' to
+			automate the installation of essential tools like Prisma and PNPM without manual prompts.
+		</p>
+	</div>
+
+	<div class="right-column">
+		<div class="title">Schema Definition</div>
+		<p>
+			Upon successful installation, the extension generates a foundational <x> schema.prisma </x>
+			and <x>.env</x> file, opening them side-by-side in your editor. Here, you define your data models (e.g., User, Post,
+			Todo) and save your changes.
+		</p>
+
+		<div class="title">Migration & Generation</div>
+		<p>
+			Once you save your schema, the extension automatically validates it, applies the migrations to your PostgreSQL
+			database, and generates the type-safe Prisma Client and supporting modules.
+		</p>
+
+		<div class="title">Seamless Handoff</div>
+		<p>
+			After the database is synchronized and the client is ready, the wizard automatically advances to the <x>
+				OrmThree
+			</x> page, where you can configure your application routes, permissions, and UI components.
+		</p>
+		<div class="controls">
+			<div class="radio-group">
+				<label>
+					<input
+						type="radio"
+						name="guideVisibility"
+						onchange={() => setHideGuide(true)}
+						bind:group={rbGroup}
+						value="show"
+					/>
+					Show this page next time
+				</label>
+				<label>
+					<input
+						type="radio"
+						name="guideVisibility"
+						onchange={() => setHideGuide(false)}
+						bind:group={rbGroup}
+						value="hide"
+					/>
+					Do not show it again
+				</label>
+			</div>
+		</div>
+	</div>
 </div>
 
 <style lang="scss">
-	.about-guide {
-		@include border-big();
+	.main {
+		display: grid;
+		grid-template-columns: 30vw 45vw;
+		width: 75vw;
+		margin: 0 auto;
+		text-align: justify;
+		color: var(--candidate-color);
+
+		.left-column,
+		.right-column {
+			width: 90%;
+			margin-top: 1rem;
+			padding: 1rem;
+			border: 1px solid lightgray;
+			border-radius: 8px;
+		}
+	}
+
+	.top-title,
+	.title {
+		width: max-content;
+		color: var(--keyword-color);
+		font-size: 17px;
+		margin: 0.5rem auto;
+	}
+
+	.top-title {
+		color: var(--candidate-color);
+		font-size: 17px;
+		font-weight: 600;
+		margin: 0 auto;
+	}
+
+	p {
+		margin-bottom: 1rem;
+		line-height: 1.5;
+	}
+
+	.controls {
 		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
-		font-size: 15px;
-		line-height: 1.7;
-		color: var(--candidate-color, var(--cr-text));
+		justify-content: flex-end; // Pushes radios to left, OK to right
+		// align-items: flex-end;
+		margin-top: 4rem; // Pushes the whole block to the bottom
+		width: 100%;
+		padding-top: 1rem;
 
-		section {
-			h4 {
-				margin: 0 0 0.35rem 0;
-				font-size: 14px;
-				font-weight: 600;
-				color: var(--green-type, var(--cr-text));
-			}
+		.radio-group {
+			display: flex;
+			flex-direction: column;
+			gap: 0.2rem;
+			margin-right: 2rem;
 
-			p {
-				margin: 0;
-			}
-
-			ol {
-				margin: 0;
-				padding-left: 1.25rem;
+			label {
 				display: flex;
-				flex-direction: column;
-				gap: 0.4rem;
+				align-items: center;
+				gap: 0.2rem;
+				cursor: pointer;
+				font-size: 14px;
 			}
 		}
-
-		code {
-			padding: 1px 5px;
-			border-radius: 4px;
-			font-size: 12px;
-			background-color: rgba(128, 128, 128, 0.2);
-		}
-
-		.note {
-			padding: 0.5rem 0.75rem;
-			border-left: 3px solid var(--green-type, gray);
-			background-color: rgba(128, 128, 128, 0.12);
-			border-radius: 0 4px 4px 0;
-			font-size: 12.5px;
-		}
+	}
+	x {
+		color: var(--keyword-color);
 	}
 </style>

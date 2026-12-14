@@ -1,0 +1,2 @@
+This file indicates that the second part of Prisma ORM installation is pending.
+Delete this file after finishing the installation manually if needed.

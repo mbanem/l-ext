@@ -13,6 +13,7 @@ declare global {
 	var log: typeof console.log;
 
 	export const DB_KEYS = ['provider', 'user', 'password', 'host', 'port', 'database'] as const;
+	export type TDB_KEYS = typeof DB_KEYS;
 	export type RecordFromKeys<T extends readonly PropertyKey[], V> = Record<T[number], V>;
 	export type TDBAttrs = Record<(typeof DB_KEYS)[number], string>;
 

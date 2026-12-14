@@ -28,7 +28,7 @@
 	}: TProps = $props();
 
 	type TTimer = ReturnType<typeof setTimeout>;
-	let cbGroup = $state<string[]>(['User']);
+	let cbGroup = $state<string[]>([]);
 	let rbGroup = $state('');
 	let openModelName = $state<string | null>(null);
 	let timer: TTimer;

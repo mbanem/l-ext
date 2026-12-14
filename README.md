@@ -19,7 +19,7 @@
   the extension (if user enters attributes for role and db) \
   waiting for user to finalize the schema and connection string \
   and press 'continue' button for part two of installation. \
-  it creates 'prisma/installORMPartTwoPending.txt' pending file \
+  it creates 'prisma/pending' pending file \
   so if user close and restarts extension again it will know \
   that part two is not done and show the Part Two screen
 - Part Two
