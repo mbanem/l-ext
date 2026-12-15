@@ -40,13 +40,10 @@ declare global {
 	export type ModelName = string;
 	export type EnumName = string;
 	export type Models = Record<string, Model>;
-	export type SelectedModel = Record<
-		ModelName,
-		{
-			routeName: string;
-			permissions?: string;
-		}
-	>;
+	export type SelectedModel = {
+		routeName: string;
+		permissions?: string;
+	};
 	export type SelectedModels = SvelteMap<RouteName, SelectedModel>;
 	export type Components = string[];
 	export type Payload = Record<string, SelectedModels | Model | Components | string>; // { route: string | null } = { route: null };

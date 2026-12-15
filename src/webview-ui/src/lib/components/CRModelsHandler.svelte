@@ -70,13 +70,13 @@
 			const permissions = models[modelName]?.permissions as string;
 			if (!selectedModels[routeName]) {
 				selectedModels[routeName] = {};
-				(selectedModels[routeName] as SelectedModel)[modelName] = {
+				selectedModels[modelName] = {
 					routeName,
 					permissions,
 				};
 			}
 		}
-		console.log('# of selectedModels', Object.keys(selectedModels).length);
+		// console.log('# of selectedModels', Object.keys(selectedModels).length);
 	};
 
 	function fieldAttrsClass(field: Field) {

@@ -14,12 +14,8 @@
 	let videoUris = $state<Record<string, string>>({});
 	let videoName = $state('');
 	let videoDialogEl = $state<HTMLDialogElement | null>(null);
-	const COMPONENTS = ['CheckboxGroup', 'InputText', 'ModelsHandler', 'PhoneNumber', 'RadioGroup'];
+	let components = $state<string[]>([]);
 
-	// let showModal = $state(false);
-	// function toggleModal() {
-	// 	showModal = !showModal;
-	// }
 	async function setVideo(name: string) {
 		console.log('[OrmThree] videoUris[videoName]', videoUris[videoName]);
 		console.log('[OrmThree] setVideo', name, videoDialogEl);
@@ -60,7 +56,7 @@
 	// when any checkbox on a component model list is selected
 	// the component keeps this selectedModels in sync
 	// it is Record<ModelName,{routeName, permissions?}>
-	let selectedModels = $state(new SvelteMap<string, SelectedModel>());
+	let selectedModels = $state(new SvelteMap<string, SelectedModels>());
 	let userRoles = $state<string[]>([]);
 	// // what components users want to include in newly generated pages
 	let crComponents: string[] = $state([]);
@@ -120,20 +116,20 @@
 		try {
 			vscode.postMessage({
 				command: 'ready',
-				payload: 'wait for sendingModels from extension',
+				payload: 'wait for objectsToOrmThree from extension',
 			});
 
 			const handler = (event: MessageEvent) => {
 				const msg = event.data;
 				switch (msg.command) {
-					case 'sendingModels':
+					case 'objectsToOrmThree':
 						const payload = msg.payload;
 						models = payload.models;
 						userRoles = Object.keys(Object.values(payload.enums)[0] as TEnum).filter(Boolean);
 						appName = payload.appName;
 						videoUris = payload.videoUris;
+						components = payload.components;
 						isLoading = false;
-
 						break;
 
 					case 'crudSuportDone':
@@ -214,7 +210,7 @@
 		{@render appIncludes()}
 
 		<div class="embellishments" aria-hidden={true}>
-			{#each COMPONENTS as comp (comp)}
+			{#each components as comp (comp)}
 				<div class="component-row" class:is-highlighted={hoveredComponent === comp}>
 					<div class="checkbox-item">
 						<label for={comp}>

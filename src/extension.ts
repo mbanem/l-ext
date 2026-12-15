@@ -104,6 +104,22 @@ export async function writeFileContent(uri: vscode.Uri, content: string): Promis
 	}
 }
 
+async function scanComponents(context: vscode.ExtensionContext): Promise<string[]> {
+	const dir = vscode.Uri.joinPath(context.extensionUri, 'templates', 'components');
+
+	let entries: [string, vscode.FileType][];
+	try {
+		entries = await vscode.workspace.fs.readDirectory(dir);
+	} catch (e) {
+		// folder missing (e.g. not packaged in the VSIX)
+		return [];
+	}
+
+	return entries
+		.filter(([name, type]) => type === vscode.FileType.File && name.endsWith('.svelte'))
+		.map(([name]) => name.replace('.svelte', ''))
+		.sort();
+}
 export function getVideoUris(context: vscode.ExtensionContext, videoNames: string[]): Record<string, string> {
 	const videoUris: Record<string, string> = {};
 
@@ -389,7 +405,7 @@ export async function activate(context: vscode.ExtensionContext) {
 						}
 						case 'ready':
 							let schema = ''; // cleare aftrer parsing
-							show('[extension] OrmThree is waiting for "sendingModels"');
+							show('[extension] OrmThree is waiting for "objectsToOrmThree"');
 
 							// if ormOne was not in progress then models are undefined
 							// and has to be parsed
@@ -409,13 +425,16 @@ export async function activate(context: vscode.ExtensionContext) {
 
 								const videoUris = getVideoUris(context, videoNames);
 								channel.append(`videoUris ${JSON.stringify(videoUris, null, 2)}`);
+								const components = await scanComponents(context);
+								channel.append(`sending ${JSON.stringify(components, null, 2)}`);
 								panel!.webview.postMessage({
-									command: 'sendingModels',
+									command: 'objectsToOrmThree',
 									payload: {
 										models,
 										enums,
 										appName,
 										videoUris,
+										components,
 									},
 								});
 								FC.allowe = [paths.schema, paths.env];
@@ -432,7 +451,6 @@ export async function activate(context: vscode.ExtensionContext) {
 							const payload = msg.payload;
 							// const payload = msg.payload
 							channel.append(`[extension] got payload', JSON.stringify(payload,null,2)`);
-							show('[extension] calling generateParts payload');
 							channel.append(`${JSON.stringify(payload, null, 2)}`);
 							channel.show();
 							generateParts(context, channel, paths, payload);

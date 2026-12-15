@@ -33,13 +33,11 @@ declare global {
 	export type ModelName = string;
 	export type EnumName = string;
 	export type Models = Record<string, Model>;
-	export type SelectedModel = Record<
-		ModelName,
-		{
-			routeName: string;
-			permissions?: string;
-		}
-	>;
+	export type SelectedModel = {
+		routeName: string;
+		permissions?: string;
+	};
+
 	export type SelectedModels = Record<RouteName, SelectedModel>;
 	type Components = string[];
 	type TypeOfPayload = string;
