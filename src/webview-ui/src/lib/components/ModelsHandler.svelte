@@ -90,6 +90,7 @@
 				if (!model.permissions) {
 					cbGroup = cbGroup.filter((n) => n !== modelName); // ← instead of cb.checked = false
 					await tick();
+					// checkbox cannot be selected by click -- it is checked by permissions when any is selected
 					if (userRolesEls[modelName]) userRolesEls[modelName].openRolesSelector(modelName);
 					return;
 				}
@@ -105,8 +106,8 @@
 			const routeName = routeInput?.value ?? modelName.toLowerCase();
 			const permissions = models[modelName]?.permissions as string;
 			if (!selectedModels[routeName]) {
-				selectedModels[routeName] = {};
-				(selectedModels[routeName] as SelectedModel)[modelName] = {
+				// selectedModels[routeName] = {};
+				selectedModels[modelName] = {
 					routeName,
 					permissions,
 				};
@@ -334,7 +335,6 @@
 	}
 </script>
 
-<!-- <button onclick={()=> userRolesEl.openRolesSelector()}>call openRolesSelector</button> -->
 {#snippet tooltipBlock(activeModelName: string)}
 	<div>
 		{#each extraModels as model (model)}
@@ -372,7 +372,14 @@
 </div>
 
 {#snippet permissions(modelName: string)}
-	<ModelPermissions bind:this={userRolesEls[modelName]} {userRoles} bind:models {modelName} {modelsPermissions} />
+	<ModelPermissions
+		bind:this={userRolesEls[modelName]}
+		bind:cbGroup
+		{userRoles}
+		bind:models
+		{modelName}
+		{modelsPermissions}
+	/>
 {/snippet}
 
 {#snippet summaryDetailsModel(modelName: string, model: Model)}

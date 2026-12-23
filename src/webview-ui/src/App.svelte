@@ -4,7 +4,7 @@
 	import { onMount, type Component } from 'svelte';
 	import '$lib/styles/themes.scss';
 	import { applyTheme, getIcon, getInitialTheme, type Theme } from '$lib/utils/toggle-theme';
-	import Modal from '$lib/components/ModalDlg.svelte';
+	// import Modal from '$lib/components/ModalDlg.svelte';
 
 	let theme = $state<Theme>('light');
 	function toggleTheme() {
@@ -166,6 +166,9 @@
 </div>
 
 <style lang="scss">
+	.on-top {
+		z-index: 9999;
+	}
 	nav {
 		display: flex;
 		align-items: center;

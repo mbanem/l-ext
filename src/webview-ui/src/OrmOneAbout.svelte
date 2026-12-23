@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
-
+	import { onMount } from 'svelte';
+	import MultiplyWorker from './worker.js?worker&inline';
+	let first = $state('0');
+	let second = $state('0');
+	let result = $state('Result: 0');
+	let worker: Worker | undefined;
 	let rbGroup = $state('show');
 
 	function setHideGuide(toShow: boolean) {
@@ -9,10 +14,45 @@
 			settings: { OrmOneAbout: toShow },
 		});
 	}
+	onMount(() => {
+		// web worker
+		const myWorker = new MultiplyWorker();
+		myWorker.onmessage = (e) => {
+			result = e.data;
+			console.log('Message received from worker');
+		};
+		myWorker.onerror = (e) => {
+			console.error('Worker error:', e.message);
+		};
+		worker = myWorker;
+
+		return () => {
+			myWorker.terminate();
+			worker = undefined;
+		};
+	});
+	function calculate() {
+		if (!worker) return;
+
+		worker.postMessage([first, second]);
+		console.log('Message posted to worker');
+	}
 </script>
 
-<div class="top-title">OrmOneAbout Database and Prisma Initialization</div>
+<div class="top-title">About Database and Prisma Initialization</div>
+<!-- worker calculation; hope there will be enough space for it -->
+<div style="z-index:9999">
+	<label>
+		Multiply number 1:
+		<input type="text" bind:value={first} onchange={calculate} />
+	</label>
 
+	<label>
+		Multiply number 2:
+		<input type="text" bind:value={second} onchange={calculate} />
+	</label>
+	<p>{result}</p>
+</div>
 <div class="main">
 	<div class="left-column">
 		<div class="title">Database Parameters</div>
@@ -146,5 +186,26 @@
 	}
 	x {
 		color: var(--keyword-color);
+	}
+	p {
+		margin: 0 0 1rem 0;
+	}
+
+	.controls {
+		padding: 4vw;
+		width: 75%;
+		margin: 3vw auto;
+		border: 2px solid;
+		border-radius: 6px;
+	}
+
+	.controls label,
+	.controls p,
+	.controls input {
+		font-size: 3vw;
+	}
+
+	.controls div {
+		padding-bottom: 1rem;
 	}
 </style>

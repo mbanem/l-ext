@@ -5,9 +5,10 @@
 		userRoles: string[];
 		modelName: string;
 		models: Models;
+		cbGroup: string[];
 		modelsPermissions: (modelName: string, model: Model) => void;
 	};
-	let { userRoles, modelName, models = $bindable(), modelsPermissions }: TProps = $props();
+	let { userRoles, modelName, models = $bindable(), cbGroup = $bindable(), modelsPermissions }: TProps = $props();
 	// model holds set of selected roles
 	const rolesMap = new SvelteMap<string, SvelteSet<string>>();
 
@@ -16,6 +17,8 @@
 	let dropdownEl: HTMLDivElement;
 	let wrapperEl: HTMLElement; // Scoped reference to this specific row wrapper
 
+	// called by ModelsHandler when its checkbox is clicked as it cannot
+	// be selected with no permissions, so we open permmissions dropdown
 	export function openRolesSelector(targetModelName: string) {
 		// console.log('openRolesSelector entry point', modelName);
 		if (targetModelName !== modelName) return;
@@ -55,6 +58,12 @@
 		} else {
 			set.add(role);
 		}
+		if (set.size === 0) {
+			cbGroup = cbGroup.filter((modelname) => modelname !== model);
+		} else {
+			cbGroup.push(model);
+		}
+
 		if (models[modelName]) {
 			models[modelName].permissions = [...set].join(' ') as string;
 			modelsPermissions(modelName, models[modelName]);

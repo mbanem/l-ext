@@ -1,6 +1,12 @@
 // src/copyComponents.ts
 import * as vscode from 'vscode';
 import { isFile, isFolder, channel, readFileContent, writeFileContent, show } from './extension';
+import { createHash } from 'node:crypto';
+
+export async function sha256File(uri: vscode.Uri): Promise<string> {
+	const content = (await readFileContent(uri)) as string;
+	return createHash('sha256').update(content).digest('hex');
+}
 export const handleTryCatch = (err: unknown, info?: string) => {
 	const msg = err instanceof Error ? err.message : String(err);
 	console.log(info, msg);
@@ -41,13 +47,12 @@ export async function copySelectedComponents(
 	const copied: string[] = [];
 	const failed: string[] = [];
 	const existed: string[] = [];
+	const updated: string[] = [];
 
 	for (const targetName of crComponents) {
 		const targetUri = vscode.Uri.joinPath(paths.components, `${targetName}.svelte`);
-		if (await isFile(targetUri)) {
-			existed.push(targetName);
-			continue;
-		}
+		const targetHash = await sha256File(targetUri);
+
 		// const sourceFileUri = vscode.Uri.joinPath(sourceUri, `${targetName}`);
 		const sourceFileUri = vscode.Uri.joinPath(sourceUri, `${targetName}.svelte`);
 
@@ -57,12 +62,17 @@ export async function copySelectedComponents(
 			// 	show(`no content form ${sourceFileUri.fsPath}`);
 			let content = (await readFileContent(sourceFileUri)) as string;
 			if (!content) {
-				show(`no content form ${sourceFileUri.fsPath}`);
+				show(`no content from ${sourceFileUri.fsPath}`);
+				continue;
 			}
-			// }
-			show(`read content length ${content.length}`);
-			await writeFileContent(targetUri, content);
-			copied.push(targetName);
+			const sourceHash = await sha256File(sourceFileUri);
+			if (targetHash !== sourceHash) {
+				show(`read content length ${content.length}`);
+				await writeFileContent(targetUri, content);
+				updated.push(targetName);
+			} else {
+				existed.push(targetName);
+			}
 		} catch (err: any) {
 			const msg = err instanceof Error ? err.message : String(err);
 			console.error(`Failed to copy ${targetName}: ${msg}`);

@@ -35,6 +35,8 @@ declare global {
 		attrs?: string[];
 		permissions?: string;
 	};
+	// checkbox and radio group component items label text and checkbox/radio value
+	export type TCROptionItem = string | { label: string; value: string };
 	export type TAppSettings = Record<string, boolean>;
 	export type RouteName = string;
 	export type ModelName = string;

@@ -63,6 +63,8 @@
 
 	// what authentication/authorization to implement should be optional?
 	let appFeatures: string[] = $state([]);
+	let rbAuthentication = $state('token-based JWT');
+	let rbAuthorization = $state('Bearer Tokens');
 
 	function getPayload() {
 		if (selectedModels.size === 0) {
@@ -109,7 +111,14 @@
 		});
 	}
 
-	let buttonNotAllowed = $derived(selectedModels.size === 0) as boolean;
+	const exclude = 'Exclude';
+	let buttonNotAllowed = $derived(
+		selectedModels.size === 0 &&
+			appFeatures.length === 0 &&
+			crComponents.length === 0 &&
+			rbAuthentication === exclude &&
+			rbAuthorization === exclude
+	);
 
 	onMount(() => {
 		toggleInstalling(false);
@@ -187,17 +196,17 @@
 
 	<div class="authentication-authorization">
 		<div class="authentication">
-			{#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', 'Exlude'] as auth (auth.slice(0, 4))}
+			{#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', exclude] as auth (auth.slice(0, 4))}
 				<label>
-					<input type="radio" name="authentication" value={auth} checked={auth === 'token-based JWT'} />
+					<input type="radio" name="authentication" value={auth} bind:group={rbAuthentication} />
 					{auth}
 				</label>
 			{/each}
 		</div>
 		<div class="authorization">
-			{#each ['JSON Web Tokens JWT', 'API Keys', 'Bearer Tokens', 'Digest Authentication', 'Mutual TLS', 'Exclude'] as auth (auth.slice(0, 4))}
+			{#each ['JSON Web Tokens JWT', 'API Keys', 'Bearer Tokens', 'Digest Authentication', 'Mutual TLS', exclude] as auth (auth.slice(0, 4))}
 				<label>
-					<input type="radio" name="authorization" value={auth} checked={auth === 'Bearer Tokens'} />
+					<input type="radio" name="authorization" value={auth} bind:group={rbAuthorization} />
 					{auth}
 				</label>
 			{/each}
@@ -215,7 +224,7 @@
 					<div class="checkbox-item">
 						<label for={comp}>
 							<input id={comp} type="checkbox" value={comp} bind:group={crComponents} />
-							{comp} component
+							{comp}
 						</label>
 					</div>
 					<p
@@ -225,8 +234,6 @@
 						onclick={() => setVideo(comp)}
 						onmouseenter={() => (hoveredComponent = comp)}
 						onmouseleave={() => (hoveredComponent = null)}
-						onfocus={() => (hoveredComponent = comp)}
-						onblur={() => (hoveredComponent = null)}
 					>
 						📽
 					</p>
@@ -480,10 +487,10 @@
 		/* Initial size limits */
 		width: fit-content;
 		height: fit-content;
-		min-width: 300px;
-		min-height: 200px;
-		max-width: 90vw;
-		max-height: 90vh;
+		// min-width: 300px;
+		// min-height: 200px;
+		// max-width: 90vw;
+		// max-height: 90vh;
 	}
 
 	dialog::backdrop {

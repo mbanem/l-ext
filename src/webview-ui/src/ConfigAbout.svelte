@@ -27,7 +27,7 @@
 	}
 </script>
 
-<div class="top-title">ConfigAbout Database Configuration Setup</div>
+<div class="top-title">Database Configuration Setup</div>
 
 <div class="main">
 	<div class="left-column">

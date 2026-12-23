@@ -11,7 +11,7 @@
 	}
 </script>
 
-<div class="top-title">OrmThreeAbout CRUD Support Configuration</div>
+<div class="top-title">About CRUD Support Configuration</div>
 
 <div class="main">
 	<div class="left-column">
