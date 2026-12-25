@@ -436,6 +436,9 @@
 					progressMsg = `${msg.payload} ${msg.rest}`;
 					messageToContainer('dependencies', msg.rest);
 					break;
+				case 'SwitchToModelsHandler':
+					currentTask = 'switching to Model Handler';
+					break;
 				case 'prismaMigrate':
 				case 'prismaGenerate':
 					currentTask = msg.command;

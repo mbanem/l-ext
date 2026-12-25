@@ -4,15 +4,21 @@
 	import { onMount, type Component } from 'svelte';
 	import '$lib/styles/themes.scss';
 	import { applyTheme, getIcon, getInitialTheme, type Theme } from '$lib/utils/toggle-theme';
-	// import Modal from '$lib/components/ModalDlg.svelte';
 
+	type AboutPageProps = {
+		toggleAboutPage?: () => void;
+	};
 	let theme = $state<Theme>('light');
+
 	function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';
-		applyTheme(theme);
 	}
+
 	theme = getInitialTheme();
-	applyTheme(theme);
+
+	$effect(() => {
+		applyTheme(theme);
+	});
 
 	type PageKey = 'OrmOne' | 'OrmThree';
 	type TImports = typeof import('./OrmOne.svelte') | typeof import('./OrmThree.svelte');
@@ -22,16 +28,21 @@
 		OrmThree: () => import('./OrmThree.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
-	type AboutKey = 'OrmOneAbout' | 'OrmThreeAbout' | 'ConfigAbout';
+	type AboutKey = 'OrmOneAbout' | 'OrmThreeAbout';
 	type AboutImports = typeof import('./OrmOneAbout.svelte');
+	type AboutModuleLoader = () => Promise<{ default: Component<AboutPageProps> }>;
 
 	// Matches your PascalCase filenames: OrmOneAbout.svelte & OrmThreeAbout.svelte
-	const aboutPages = {
+	// const aboutPages = {
+	// 	OrmOneAbout: () => import('./OrmOneAbout.svelte'),
+	// 	OrmThreeAbout: () => import('./OrmThreeAbout.svelte'),
+	// 	// ConfigRequired: () => import('./ConfigRequired.svelte'),
+	// } as const satisfies Partial<Record<AboutKey, () => Promise<AboutImports>>>;
+	// 1. Type the map of dynamic imports
+	const aboutPages: Record<AboutKey, AboutModuleLoader> = {
 		OrmOneAbout: () => import('./OrmOneAbout.svelte'),
 		OrmThreeAbout: () => import('./OrmThreeAbout.svelte'),
-		ConfigAbout: () => import('./ConfigAbout.svelte'),
-	} as const satisfies Record<AboutKey, () => Promise<AboutImports>>;
-
+	};
 	let isInstalling = $state(false);
 	let key = $state<PageKey>('OrmOne');
 	let akey = $state<AboutKey>('OrmOneAbout');
@@ -41,9 +52,12 @@
 		OrmOne: 'OrmOneAbout',
 		OrmThree: 'OrmThreeAbout',
 	};
-	// Cache both promises so toggling never re-triggers {#await} or resets form state
-	let currentPagePromise = $derived(pages[key]());
+	// 2. $derived automatically infers Promise<{ default: Component<AboutPageProps> }>
 	let currentAboutPromise = $derived(aboutPages[akey]());
+	// Cache both promises so toggling never re-triggers {#await} or resets form state
+	// let currentPagePromise = $derived(pages[key]());
+	// let currentAboutPromise = $derived(aboutPages[akey]());
+	// let currentAboutPromise = $state<Promise<{ default: Component<AboutPageProps> }> | null>(null);
 
 	function toggleAboutPage() {
 		if (!workerPageActive) {
@@ -51,6 +65,7 @@
 		}
 		workerPageActive = !workerPageActive;
 	}
+	toggleAboutPage satisfies TCallbackFunc;
 	export function toggleInstalling(installing: boolean) {
 		isInstalling = installing;
 	}
@@ -70,7 +85,7 @@
 
 	// extension sent from context.globalState
 	let appSettings: TAppSettings = {
-		showConfigAbout: false,
+		showConfigRequired: false,
 		pendingExists: false,
 	};
 	onMount(() => {
@@ -107,8 +122,8 @@
 						key = 'OrmThree';
 						workerPageActive = false;
 						break;
-					case 'showConfigAbout':
-						akey = 'ConfigAbout';
+					case 'showConfigRequired':
+						akey = 'ConfigRequired' as AboutKey;
 						workerPageActive = true;
 						break;
 				}
@@ -147,7 +162,7 @@
 <!-- Worker Pages -->
 <div class="main" class:hidden={workerPageActive}>
 	{#await currentPagePromise}
-		<div>Loading page...</div>
+		<div>Loading {key} page...</div>
 	{:then module}
 		<module.default {toggleInstalling} />
 	{:catch error}

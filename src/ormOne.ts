@@ -342,6 +342,7 @@ export async function setupOrmOneMessageHandler(
 
 				break;
 			}
+
 			case 'checkDbParams': {
 				// show(`[ormOne] case checkDbParams`);
 				// local scope
@@ -401,7 +402,7 @@ export async function setupOrmOneMessageHandler(
 				break;
 		}
 	});
-
+	show(`[ormOne] setupOrmOneMessageHandler listeners set OK`);
 	// Ensure all listeners are cleaned up if the user closes the Webview tab via the 'X' button
 	panel.onDidDispose(() => {
 		disposeWizardListeners();

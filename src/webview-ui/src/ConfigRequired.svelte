@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
 
-	let { toggleAboutPage }: { toggleAboutPage: () => void } = $props();
+	let { toggleAboutPage }: { toggleAboutPage: TCallbackFunc } = $props();
 	// Local state for the radio buttons.
 	// Default to true (showing the guide).
 	let showGuide = $state(true);
@@ -15,7 +15,7 @@
 			command: 'resumeOnConfigRequired',
 			message: 'after OrmOne show ConfigRequired',
 		});
-		toggleAboutPage();
+		toggleAboutPage?.();
 	}
 
 	function setHideGuide(toShow: boolean) {

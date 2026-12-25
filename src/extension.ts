@@ -365,7 +365,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				// call for OrmThree
 
 				if (!(await displayWebview(context, panel!, initialPage as PageKey)).success) {
-					// show('[extension] closing displayWebview OrmOne return result.success false');
+					show('[extension] closing displayWebview OrmOne return result.success false');
 					return;
 				}
 
@@ -420,7 +420,7 @@ export async function activate(context: vscode.ExtensionContext) {
 								show('[extension] calling parsePrismaSchema');
 								const { models, enums } = await parsePrismaSchema(schema);
 								if (!models || Object.keys(models).length === 0) {
-									throw new Error('parsePrismaSchema feiled');
+									throw new Error('parsePrismaSchema failed');
 								}
 
 								const videoUris = getVideoUris(context, videoNames);

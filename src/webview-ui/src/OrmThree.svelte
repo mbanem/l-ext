@@ -148,7 +148,7 @@
 						break;
 					default:
 				}
-				isLoading = false;
+				// isLoading = false; TODO is this OK?
 			};
 			window.addEventListener('message', handler);
 

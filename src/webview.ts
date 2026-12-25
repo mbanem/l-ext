@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-
+import { show } from './extension';
 function getNonce(): string {
 	let text = '';
 	const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -14,11 +14,12 @@ export async function displayWebview(
 	panel: vscode.WebviewPanel,
 	initialPage: 'OrmOne' | 'OrmThree'
 ): Promise<TResult> {
-	console.log('[Webview] displayWebview with initialPage:', initialPage);
+	show(`[Webview] displayWebview with initialPage: ${initialPage}`);
 	try {
 		const html = await loadMainMarkup(context, panel.webview, initialPage);
 		panel.webview.html = html;
 
+		show(`[Webview] loadMainMarkup calling showPage ${initialPage}`);
 		setTimeout(() => {
 			panel.webview.postMessage({
 				command: 'showPage',
@@ -29,7 +30,7 @@ export async function displayWebview(
 		return { success: true };
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
-		console.error('[Webview] CRITICAL ERROR in displayWebview:', msg);
+		show(`[Webview] CRITICAL ERROR in displayWebview:, ${msg}`);
 		return { success: false, error: msg };
 	}
 }
@@ -48,7 +49,7 @@ async function loadMainMarkup(
 		const fileBytes = await vscode.workspace.fs.readFile(htmlUri);
 		html = Buffer.from(fileBytes).toString('utf-8');
 	} catch {
-		console.warn(`[Webview] index.html not found at ${htmlUri.toString()}, falling back to Vite dev server`);
+		show(`[Webview] index.html not found at ${htmlUri.toString()}, falling back to Vite dev server`);
 		return getDevHtml(webview, initialPage);
 	}
 
@@ -93,7 +94,8 @@ async function loadMainMarkup(
 		}
 		return withNonce;
 	});
-
+	show(`[Webview] loadMainMarkup html.length ${html.length}`);
+	show(html);
 	return html;
 }
 
