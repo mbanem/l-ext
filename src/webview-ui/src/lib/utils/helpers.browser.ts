@@ -5,11 +5,13 @@ export const handleTryCatch = (err: unknown, info?: string) => {
 
 export function modelNamesSet(models: Models): Set<string> {
 	let set = new Set<string>();
-	Object.entries(models).map(([name]) => set.add(name));
+	Object.entries(models).forEach(([modelName]) => {
+		set.add(modelName);
+	});
 	return set;
 }
 
-export function modelNamesWithPermissonList(models: Models) {
+export function modelsWithPermissions(models: Models) {
 	return Object.entries(models)
 		.filter(([_, model]) => Boolean(model.permissions?.trim()))
 		.map(([name]) => name)

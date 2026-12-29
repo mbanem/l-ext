@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { vscode } from '$lib/utils/helpers.browser';
+	import { vscode, modelsWithPermissions, modelNamesSet } from '$lib/utils/helpers.browser';
 	import { onMount, tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import ModelsHandler from '$lib/components/ModelsHandler.svelte';
@@ -7,6 +7,8 @@
 	import CheckboxList, { CheckboxGroup } from '$lib/components/CheckboxRowList.svelte';
 
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	let confirmModal: ConfirmModal;
+	let confirmed = false;
 
 	let msgEl = $state<HTMLElement | undefined>();
 	function addMessage(msg: string) {
@@ -15,10 +17,7 @@
 		}
 		msgEl.innerText += msg + '\n';
 	}
-
-	let confirmModal: ConfirmModal;
-	let confirmed = false;
-
+	let selectedModelNames = $derived(modelsWithPermissions(models));
 	async function handleContinue() {
 		const hasSelectedModels = Object.keys(selectedModels).length > 0;
 
@@ -45,7 +44,7 @@
 	let schemaModels = $state<Models>({});
 	let models = $state<Models>({});
 
-	let schemaModelNames = $state<string[]>([]);
+	let schemaModelNames = new Set<string>();
 
 	// NOTE name includes extension .mp4
 	async function setVideo(name: string) {
@@ -146,13 +145,7 @@
 			'Bearer Tokens'
 		)
 	);
-	let buttonDisabled = $derived(
-		selectedModels.size === 0 &&
-			appFeatures.length === 0 &&
-			crComponents.length === 0 &&
-			rbAuthentication.selected === exclude &&
-			rbAuthorization.selected === exclude
-	);
+
 	const componentsOptions = [
 		{ label: 'CheckboxGroup', value: 'CheckboxGroup.mp4' },
 		{ label: 'InputText', value: 'InputText.mp4' },
@@ -169,18 +162,37 @@
 			// ['PhoneNumber.mp4', 'ModelsHandler.mp4', 'RadioGroup.mp4'] // initial selectons
 		)
 	);
+
+	let buttonDisabled = $derived(
+		selectedModelNames?.trim().length === 0 &&
+			appFeaturesGroup.noSelected &&
+			componentsGroup?.noSelected &&
+			rbAuthentication.selected === exclude &&
+			rbAuthorization.selected === exclude
+	);
+	type RouteAndPermissions = { permissions: string; routeName: string };
+	type ModelOrRoutePermissions = Record<ModelName, Model | RouteAndPermissions>;
+
+	function getSelectedModels(models: Models, modelNames: Set<string>): ModelOrRoutePermissions {
+		// const includedSet = new Set(modelNames);
+
+		return Object.fromEntries(
+			Object.entries(models).map(([name, model]) => {
+				if (modelNames.has(name)) {
+					return [name, model];
+				}
+
+				const routePerm: RouteAndPermissions = {
+					permissions: model.permissions ?? '',
+					routeName: model.routeName ?? name.toLowerCase(),
+				};
+
+				return [name, routePerm];
+			})
+		);
+	}
+
 	async function getPayload() {
-		if (modelsGroup?.countSelected === 0) {
-			// without selected models CRComponents can be copied into /lib/components,
-			// navbar, theme toggler, authentication and authorization be installed
-			// so we should ask user if it is the intention
-			const confirmed = await confirmModal.confirm(noModelsPrompt);
-			// console.log('confirmModal answered', confirmed);
-			if (!confirmed) {
-				addMessage(`getPaylod cancelling`);
-				return null;
-			}
-		}
 		let payload: Payload = {};
 
 		if (!rbAuthentication.is(exclude)) {
@@ -192,23 +204,17 @@
 		if (!appFeaturesGroup.noSelected) {
 			payload['navbar-theme'] = appFeaturesGroup.joinSelected(',').split(',');
 		}
-		if (!modelsGroup?.noSelected) {
-			// const selectedModels: Record<
-			// 	ModelName,
-			// 	| {
-			// 			routeName: string;
-			// 			permissions?: string;
-			// 	  }
-			// 	| Model
-			// > = {};
-			const selected = getSelectedModels() as SelectedModels;
-			if (Object.keys(selected).length > 0) {
-				payload['models'] = selected;
+		const selected = getSelectedModels(models, schemaModelNames);
+		if (Object.keys(selected).length > 0) {
+			payload['models'] = selected;
+		}
+
+		if (Object.keys(selected).length === 0) {
+			const confirmed = await confirmModal.confirm(noModelsPrompt);
+			if (!confirmed) {
+				return null;
 			}
 		}
-		// if (!componentsGroup?.noSelected) {
-		// 	payload['components'] = componentsGroup?.array;
-		// }
 		return payload;
 	}
 
@@ -225,6 +231,7 @@
 				switch (msg.command) {
 					case 'objectsToOrmThree': {
 						const payload = msg.payload;
+
 						// models = payload.models;
 						userRoles = Object.keys(Object.values(payload.enums)[0] as TEnum).filter(Boolean);
 						appName = payload.appName;
@@ -233,7 +240,7 @@
 						components = payload.components;
 
 						schemaModels = payload.models;
-
+						schemaModelNames = new Set(modelNamesSet(payload.models));
 						// Build the working collection
 						models = Object.fromEntries(
 							Object.entries(schemaModels).map(([k, v]) => [
@@ -267,12 +274,12 @@
 			console.log('[OrmThree] onMount try/catch', err);
 		}
 	});
-	function modelsWithPermissions() {
-		return Object.entries(models)
-			.filter(([_, model]) => Boolean(model.permissions?.trim()))
-			.map(([name]) => name)
-			.join(', ');
-	}
+	// function modelsWithPermissions(models: Models) {
+	// 	return Object.entries(models)
+	// 		.filter(([_, model]) => Boolean(model.permissions?.trim()))
+	// 		.map(([name]) => name)
+	// 		.join(', ');
+	// }
 </script>
 
 <svelte:head>
@@ -387,7 +394,9 @@
 
 		<div class="embellishments" aria-hidden={true}>
 			<CheckboxList options={componentsOptions} bind:cbGroup={componentsGroup} row={componentsList}></CheckboxList>
-			<p>modelsGroup {modelsWithPermissions()}</p>
+			{#if !isLoading}
+				<p>modelsGroup {selectedModelNames}</p>
+			{/if}
 			<!-- {#each components as comp (comp)}
 				<div class="component-row" class:is-highlighted={hoveredComponent === comp}>
 					<div class="checkbox-item">
