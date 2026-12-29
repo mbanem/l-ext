@@ -39,7 +39,7 @@
 	let videoUris = $state<Record<string, string>>({});
 	let videoName = $state('');
 	let videoDialogEl = $state<HTMLDialogElement | null>(null);
-	let components = $state<string[]>([]);
+	// let components = $state<string[]>([]);
 
 	let schemaModels = $state<Models>({});
 	let models = $state<Models>({});
@@ -49,7 +49,7 @@
 	// NOTE name includes extension .mp4
 	async function setVideo(name: string) {
 		addMessage(name);
-		videoName = name.slice(0, -4);
+		videoName = name; //.slice(0, -4);
 		addMessage(videoUris[name]);
 		// Wait for Svelte 5 to update the DOM reactive markup based on the new videoName
 		await tick();
@@ -145,24 +145,30 @@
 			'Bearer Tokens'
 		)
 	);
-
-	const componentsOptions = [
-		{ label: 'CheckboxGroup', value: 'CheckboxGroup.mp4' },
-		{ label: 'InputText', value: 'InputText.mp4' },
-		{ label: 'ModelsHandler', value: 'ModelsHandler.mp4', selected: true },
-		{ label: 'OrmOne', value: 'OrmOne.mp4' },
-		{ label: 'OrmThree', value: 'OrmThree.mp4' },
-		{ label: 'PhoneNumber', value: 'PhoneNumber.mp4', selected: true },
-		{ label: 'RadioGroup', value: 'RadioGroup.mp4', selected: true },
-	] as TLabelValueSelected[];
+	let componentsOptions = $state<TLabelValueSelected[]>([]);
+	function createComponentOptions(components: string[]) {
+		componentsOptions = components.map((name) => ({
+			label: name,
+			value: name,
+			selected: false,
+		}));
+	}
+	// const componentsOptions = [
+	// 	{ label: 'CheckboxGroup', value: 'CheckboxGroup.mp4' },
+	// 	{ label: 'InputText', value: 'InputText.mp4' },
+	// 	{ label: 'ModelsHandler', value: 'ModelsHandler.mp4', selected: true },
+	// 	{ label: 'OrmOne', value: 'OrmOne.mp4' },
+	// 	{ label: 'OrmThree', value: 'OrmThree.mp4' },
+	// 	{ label: 'PhoneNumber', value: 'PhoneNumber.mp4', selected: true },
+	// 	{ label: 'RadioGroup', value: 'RadioGroup.mp4', selected: true },
+	// ] as TLabelValueSelected[];
 	// Single source of truth: parent owns both options' labels, values and initial selection
-	let componentsGroup = $state(
+	let componentsGroup = $derived(
 		new CheckboxGroup(
 			componentsOptions.map((item) => normalizeOption(item).value)
 			// ['PhoneNumber.mp4', 'ModelsHandler.mp4', 'RadioGroup.mp4'] // initial selectons
 		)
-	);
-
+	) as TCheckboxGroup;
 	let buttonDisabled = $derived(
 		selectedModelNames?.trim().length === 0 &&
 			appFeaturesGroup.noSelected &&
@@ -237,7 +243,8 @@
 						appName = payload.appName;
 						videoUris = payload.videoUris;
 						// addMessage(JSON.stringify(videoUris));
-						components = payload.components;
+						// components = payload.components;
+						createComponentOptions(payload.components);
 
 						schemaModels = payload.models;
 						schemaModelNames = new Set(modelNamesSet(payload.models));
@@ -263,7 +270,6 @@
 						break;
 					default:
 				}
-				// isLoading = false; //TODO is this OK?
 			};
 			window.addEventListener('message', handler);
 
@@ -274,12 +280,6 @@
 			console.log('[OrmThree] onMount try/catch', err);
 		}
 	});
-	// function modelsWithPermissions(models: Models) {
-	// 	return Object.entries(models)
-	// 		.filter(([_, model]) => Boolean(model.permissions?.trim()))
-	// 		.map(([name]) => name)
-	// 		.join(', ');
-	// }
 </script>
 
 <svelte:head>
@@ -289,7 +289,7 @@
 <!-- <p>rbAuthentication {rbAuthentication.selected}</p>
 <p>rbAuthorization {rbAuthorization.selected}</p> -->
 <!-- <p>models {JSON.stringify(JSON.stringify(modelsGroup.joinSelected(', ')))}</p> -->
-<!-- <div bind:this={msgEl}>messages</div> -->
+<div bind:this={msgEl}>messages</div>
 <dialog
 	bind:this={videoDialogEl}
 	onclick={handleDialogClick}
@@ -395,7 +395,7 @@
 		<div class="embellishments" aria-hidden={true}>
 			<CheckboxList options={componentsOptions} bind:cbGroup={componentsGroup} row={componentsList}></CheckboxList>
 			{#if !isLoading}
-				<p>modelsGroup {selectedModelNames}</p>
+				<!-- <p>modelsGroup {selectedModelNames}</p> -->
 			{/if}
 			<!-- {#each components as comp (comp)}
 				<div class="component-row" class:is-highlighted={hoveredComponent === comp}>
