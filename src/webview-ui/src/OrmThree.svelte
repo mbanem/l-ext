@@ -3,7 +3,33 @@
 	import { onMount, tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import ModelsHandler from '$lib/components/ModelsHandler.svelte';
-	// import Modal from './lib//components//ModalDlg.svelte';
+	import RadioList, { RadioGroup, normalizeOption } from '$lib/components/RadioList.svelte';
+	import CheckboxList, { CheckboxGroup } from '$lib/components/CheckboxRowList.svelte';
+
+	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+
+	let msgEl = $state<HTMLElement | undefined>();
+	function addMessage(msg: string) {
+		if (!msgEl) {
+			return;
+		}
+		msgEl.innerText += msg + '\n';
+	}
+
+	let confirmModal: ConfirmModal;
+	let confirmed = false;
+
+	async function handleContinue() {
+		const hasSelectedModels = Object.keys(selectedModels).length > 0;
+
+		if (!hasSelectedModels) {
+			const confirmed = await confirmModal.confirm(noModelsPrompt);
+			console.log('confirmModal answered', confirmed);
+
+			addMessage(confirmed ? 'payloasd confirmed' : 'payload cancelled');
+		}
+		return confirmed;
+	}
 
 	type TProps = {
 		toggleInstalling: (tf: boolean) => void;
@@ -16,10 +42,16 @@
 	let videoDialogEl = $state<HTMLDialogElement | null>(null);
 	let components = $state<string[]>([]);
 
+	let schemaModels = $state<Models>({});
+	let models = $state<Models>({});
+
+	let schemaModelNames = $state<string[]>([]);
+
+	// NOTE name includes extension .mp4
 	async function setVideo(name: string) {
-		console.log('[OrmThree] videoUris[videoName]', videoUris[videoName]);
-		console.log('[OrmThree] setVideo', name, videoDialogEl);
-		videoName = `${name}`;
+		addMessage(name);
+		videoName = name.slice(0, -4);
+		addMessage(videoUris[name]);
 		// Wait for Svelte 5 to update the DOM reactive markup based on the new videoName
 		await tick();
 		// Open modal once video name is set
@@ -47,10 +79,9 @@
 			closeModal();
 		}
 	}
-
+	const exclude = 'Exclude'; // repeated string DRY
 	let appName = $state('');
 	let isLoading = $state(true);
-	let models: Models = $state<Models>({}) as Models;
 	let inAction = $state(false);
 	// NOTE selectedModels are maintained by CRModelPermissionHandler
 	// when any checkbox on a component model list is selected
@@ -63,36 +94,10 @@
 
 	// what authentication/authorization to implement should be optional?
 	let appFeatures: string[] = $state([]);
-	let rbAuthentication = $state('token-based JWT');
-	let rbAuthorization = $state('Bearer Tokens');
-
-	function getPayload() {
-		if (selectedModels.size === 0) {
-			return selectedModels;
-		}
-
-		let payload: Payload = {};
-		if (crComponents.length) {
-			payload['crComponents'] = $state.snapshot(crComponents);
-		}
-		for (const key of ['authorization', 'authentication']) {
-			const el = document.querySelector(`input[name=${key}]:checked`) as HTMLInputElement;
-			if (el) {
-				payload[key] = el.value;
-			}
-		}
-		if (appFeatures.length) {
-			payload['features'] = $state.snapshot(appFeatures);
-		}
-
-		payload['selectedModels'] = $state.snapshot(selectedModels);
-
-		return payload;
-	}
 
 	// Webview sends message to the extension
 	function createCRUDSupport(e: MouseEvent) {
-		if (buttonNotAllowed) {
+		if (buttonDisabled) {
 			return;
 		}
 		inAction = true;
@@ -110,15 +115,102 @@
 			command: 'close',
 		});
 	}
+	const appFeaturesOptions = ['Include navbar in app root +layout.svelte', 'Include dark/light/system theme icon'];
+	let appFeaturesGroup = $state(
+		new CheckboxGroup(
+			appFeaturesOptions.map((item) => normalizeOption(item).value)
+			// ['Include dark/light/system theme icon'] // initial selectons
+		)
+	);
+	let modelsGroup = $state<TCheckboxGroup | undefined>() as TCheckboxGroup;
 
-	const exclude = 'Exclude';
-	let buttonNotAllowed = $derived(
+	const authenticationOptions = ['password-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', exclude];
+	let rbAuthentication = $state(
+		new RadioGroup(
+			authenticationOptions.map((item) => normalizeOption(item).value),
+			'token-based JWT'
+		)
+	);
+
+	let authorizationOptions = [
+		'JSON Web Tokens JWT',
+		'API Keys',
+		'Bearer Tokens',
+		'Digest Authentication',
+		'Mutual TLS',
+		exclude,
+	];
+	let rbAuthorization = $state(
+		new RadioGroup(
+			authorizationOptions.map((item) => normalizeOption(item).value),
+			'Bearer Tokens'
+		)
+	);
+	let buttonDisabled = $derived(
 		selectedModels.size === 0 &&
 			appFeatures.length === 0 &&
 			crComponents.length === 0 &&
-			rbAuthentication === exclude &&
-			rbAuthorization === exclude
+			rbAuthentication.selected === exclude &&
+			rbAuthorization.selected === exclude
 	);
+	const componentsOptions = [
+		{ label: 'CheckboxGroup', value: 'CheckboxGroup.mp4' },
+		{ label: 'InputText', value: 'InputText.mp4' },
+		{ label: 'ModelsHandler', value: 'ModelsHandler.mp4', selected: true },
+		{ label: 'OrmOne', value: 'OrmOne.mp4' },
+		{ label: 'OrmThree', value: 'OrmThree.mp4' },
+		{ label: 'PhoneNumber', value: 'PhoneNumber.mp4', selected: true },
+		{ label: 'RadioGroup', value: 'RadioGroup.mp4', selected: true },
+	] as TLabelValueSelected[];
+	// Single source of truth: parent owns both options' labels, values and initial selection
+	let componentsGroup = $state(
+		new CheckboxGroup(
+			componentsOptions.map((item) => normalizeOption(item).value)
+			// ['PhoneNumber.mp4', 'ModelsHandler.mp4', 'RadioGroup.mp4'] // initial selectons
+		)
+	);
+	async function getPayload() {
+		if (modelsGroup?.countSelected === 0) {
+			// without selected models CRComponents can be copied into /lib/components,
+			// navbar, theme toggler, authentication and authorization be installed
+			// so we should ask user if it is the intention
+			const confirmed = await confirmModal.confirm(noModelsPrompt);
+			// console.log('confirmModal answered', confirmed);
+			if (!confirmed) {
+				addMessage(`getPaylod cancelling`);
+				return null;
+			}
+		}
+		let payload: Payload = {};
+
+		if (!rbAuthentication.is(exclude)) {
+			payload['authentication'] = rbAuthentication.checked;
+		}
+		if (!rbAuthorization.is(exclude)) {
+			payload['authorization'] = rbAuthorization.checked;
+		}
+		if (!appFeaturesGroup.noSelected) {
+			payload['navbar-theme'] = appFeaturesGroup.joinSelected(',').split(',');
+		}
+		if (!modelsGroup?.noSelected) {
+			// const selectedModels: Record<
+			// 	ModelName,
+			// 	| {
+			// 			routeName: string;
+			// 			permissions?: string;
+			// 	  }
+			// 	| Model
+			// > = {};
+			const selected = getSelectedModels() as SelectedModels;
+			if (Object.keys(selected).length > 0) {
+				payload['models'] = selected;
+			}
+		}
+		// if (!componentsGroup?.noSelected) {
+		// 	payload['components'] = componentsGroup?.array;
+		// }
+		return payload;
+	}
 
 	onMount(() => {
 		toggleInstalling(false);
@@ -131,16 +223,32 @@
 			const handler = (event: MessageEvent) => {
 				const msg = event.data;
 				switch (msg.command) {
-					case 'objectsToOrmThree':
+					case 'objectsToOrmThree': {
 						const payload = msg.payload;
-						models = payload.models;
+						// models = payload.models;
 						userRoles = Object.keys(Object.values(payload.enums)[0] as TEnum).filter(Boolean);
 						appName = payload.appName;
 						videoUris = payload.videoUris;
+						// addMessage(JSON.stringify(videoUris));
 						components = payload.components;
+
+						schemaModels = payload.models;
+
+						// Build the working collection
+						models = Object.fromEntries(
+							Object.entries(schemaModels).map(([k, v]) => [
+								k,
+								{
+									...v,
+									permissions: '',
+									routeName: k.toLowerCase(),
+								},
+							])
+						);
+
 						isLoading = false;
 						break;
-
+					}
 					case 'crudSuportDone':
 						const crudButton = document.getElementById('createBtnId') as HTMLDivElement;
 						inAction = false;
@@ -148,7 +256,7 @@
 						break;
 					default:
 				}
-				// isLoading = false; TODO is this OK?
+				// isLoading = false; //TODO is this OK?
 			};
 			window.addEventListener('message', handler);
 
@@ -159,11 +267,22 @@
 			console.log('[OrmThree] onMount try/catch', err);
 		}
 	});
+	function modelsWithPermissions() {
+		return Object.entries(models)
+			.filter(([_, model]) => Boolean(model.permissions?.trim()))
+			.map(([name]) => name)
+			.join(', ');
+	}
 </script>
 
 <svelte:head>
 	<title>CRUD Support</title>
 </svelte:head>
+<!-- <p>appFeaturesGroup {appFeaturesGroup.joinSelected(',')}</p> -->
+<!-- <p>rbAuthentication {rbAuthentication.selected}</p>
+<p>rbAuthorization {rbAuthorization.selected}</p> -->
+<!-- <p>models {JSON.stringify(JSON.stringify(modelsGroup.joinSelected(', ')))}</p> -->
+<!-- <div bind:this={msgEl}>messages</div> -->
 <dialog
 	bind:this={videoDialogEl}
 	onclick={handleDialogClick}
@@ -185,17 +304,36 @@
 </dialog>
 
 {#snippet appIncludes()}
-	<label for="Navbar" class="app-labels">
+	<div style="margin-bottom:1rem;">
+		<CheckboxList options={appFeaturesOptions} bind:cbGroup={appFeaturesGroup}></CheckboxList>
+	</div>
+	<!-- <label for="Navbar" class="app-labels">
 		<input type="checkbox" id="Navbar" value="NavBar" bind:group={appFeatures} />
 		Include navbar in app root +layout.svelte
 	</label>
 	<label for="ThemeIcon" class="app-labels">
 		<input type="checkbox" id="ThemeIcon" value="ThemeIcon" bind:group={appFeatures} />
 		Include dark/light/system theme icon
-	</label>
+	</label> -->
 
-	<div class="authentication-authorization">
+	<div class="two-columns">
 		<div class="authentication">
+			<RadioList
+				options={authenticationOptions}
+				bind:rbGroup={rbAuthentication}
+				class="styled-list"
+				style="margin:0;"
+			/>
+		</div>
+		<div class="authorization">
+			<RadioList
+				options={authorizationOptions}
+				bind:rbGroup={rbAuthorization}
+				class="styled-list"
+				style="width:12rem !important;padding:0;margin:0;"
+			/>
+		</div>
+		<!-- <div class="authentication">
 			{#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', exclude] as auth (auth.slice(0, 4))}
 				<label>
 					<input type="radio" name="authentication" value={auth} bind:group={rbAuthentication} />
@@ -210,7 +348,36 @@
 					{auth}
 				</label>
 			{/each}
+		</div> -->
+	</div>
+{/snippet}
+{#snippet componentsList(componentsGroup: TCheckboxGroup, item: TLabelValueSelected)}
+	{console.log('componentsList', JSON.stringify(componentsGroup))}
+	<div class="component-row" class:is-highlighted={hoveredComponent === item.value}>
+		<div class="checkbox-item">
+			<label for={item.label}>
+				<input
+					id={item.label}
+					type="checkbox"
+					value={item.value}
+					checked={componentsGroup.has(item.value)}
+					onchange={(e) => componentsGroup.toggleState(item.value)}
+				/>
+				{item.label}
+			</label>
 		</div>
+
+		<button
+			type="button"
+			class="camera-icon"
+			onclick={() => setVideo(item.value)}
+			onmouseenter={() => (hoveredComponent = item.value)}
+			onmouseleave={() => (hoveredComponent = null)}
+			aria-label={`Watch ${item.label} component video`}
+			title={`Watch ${item.label} video`}
+		>
+			📽
+		</button>
 	</div>
 {/snippet}
 
@@ -219,7 +386,9 @@
 		{@render appIncludes()}
 
 		<div class="embellishments" aria-hidden={true}>
-			{#each components as comp (comp)}
+			<CheckboxList options={componentsOptions} bind:cbGroup={componentsGroup} row={componentsList}></CheckboxList>
+			<p>modelsGroup {modelsWithPermissions()}</p>
+			<!-- {#each components as comp (comp)}
 				<div class="component-row" class:is-highlighted={hoveredComponent === comp}>
 					<div class="checkbox-item">
 						<label for={comp}>
@@ -238,7 +407,7 @@
 						📽
 					</p>
 				</div>
-			{/each}
+			{/each} -->
 		</div>
 
 		<div class="buttons-row">
@@ -246,8 +415,8 @@
 				id="createBtnId"
 				onclick={createCRUDSupport}
 				style="font-size: 14px !important;cursor:pointer;margin:0'"
-				disabled={buttonNotAllowed}
-				class:notallowed={buttonNotAllowed}
+				disabled={buttonDisabled}
+				class:notallowed={buttonDisabled}
 				aria-hidden={true}
 			>
 				<span
@@ -265,18 +434,26 @@
 	<div class="application-settings">
 		{@render leftColumn()}
 	</div>
-	<ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles {appName}></ModelsHandler>
+	<ModelsHandler bind:models bind:isLoading bind:cbGroup={modelsGroup} bind:userRoles {appName}></ModelsHandler>
+	<!-- <ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles {appName}></ModelsHandler> -->
 </div>
-
-<!-- <Modal bind:showModal>
-	{#snippet header()}
-		{videoName}
-	{/snippet}
-	<div style="width:26rem;height:10rem;color:black;background-color:white;margin:0;padding:0;">
-		{JSON.stringify(videoUris)}
-		{JSON.stringify(videoUris[videoName])}
+{#snippet noModelsPrompt()}
+	<div class="modal-dialog">
+		<p style="color:brown;padding:0;margin:0 0 6px 0;font-size:17px;">Without selected models the extension could</p>
+		<pre>1) install selected components into <x>/lib/components/</x>
+2) if theme icon is selected navbar will be created
+3) if navbar is selected log-in/out buttons are included
+4) install selected type authentication
+5) install selected type authorization
+6) if 4/5 is selected a fake-user with email/password 
+    as a VISITOR will be established if missing</pre>
+		<div class="buttons-row">
+			<button onclick={() => confirmModal.settle(true)}>OK</button>
+			<button onclick={() => confirmModal.settle(false)}> Cancel </button>
+		</div>
 	</div>
-</Modal> -->
+{/snippet}
+<ConfirmModal bind:this={confirmModal} />
 
 <style lang="scss">
 	.spinner {
@@ -381,7 +558,7 @@
 	}
 	.embellishments {
 		@include container($caption: 'Include Components');
-		background-color: var(--panel-bg-color);
+		// background-color: var(--panel-bg-color);
 
 		position: relative;
 		display: flex;
@@ -401,8 +578,8 @@
 			padding: 1px 5px;
 			border-radius: 4px;
 			transition: background-color 120ms ease;
-			background-color: transparent;
-			color: var(--camera-color);
+			// background-color: transparent;
+			// color: var(--camera-color);
 			&.is-highlighted {
 				background-color: var(--camera-bg-color-focus);
 			}
@@ -429,8 +606,10 @@
 			flex: 0 0 28px;
 			margin: 0;
 			padding: 0;
+			color: inherit;
+			background: transparent;
 			border: none;
-			font-size: 24px;
+			font-size: 23px;
 			cursor: pointer;
 
 			&:hover,
@@ -464,7 +643,7 @@
 		@include container($caption: 'Authorization', $left: 0.5rem);
 		width: 16rem;
 	}
-	.authentication-authorization {
+	.two-columns {
 		display: grid !important;
 		grid-template-columns: 11rem 14rem;
 		column-gap: 0.5rem;
@@ -528,5 +707,34 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+	.modal-dialog {
+		color: navy;
+		background-color: aliceblue;
+		padding: 0.5rem 1rem;
+		border: 1px solid gray;
+		border-radius: 8px;
+		width: max-content;
+		padding: 1.3rem 1.3rem 0.7rem 1.3rem;
+		height: auto;
+		font-weight: 400;
+		pre {
+			font-size: 16px;
+			font-weight: 400;
+			font-family: georgia serif;
+			padding: 0;
+			margin: 0;
+		}
+		.buttons-row {
+			display: flex;
+			gap: 0.5rem;
+			margin: 0.5rem 0 0 calc(100% - 8.5rem);
+			button {
+				width: 4rem;
+			}
+		}
+		x {
+			color: var(--keyword-color);
+		}
 	}
 </style>

@@ -12,6 +12,11 @@ declare global {
 	}
 	var log: typeof console.log;
 
+	export type TCheckboxGroup<T extends string = string> =
+		import('$lib/utils/checkbox-group.svelte.js').CheckboxGroup<T>;
+	export type TLabelValueSelected = { label: string; value: string; selected?: boolean };
+	export type TCROptionItem = string | TLabelValueSelected;
+
 	export const DB_KEYS = ['provider', 'user', 'password', 'host', 'port', 'database'] as const;
 	export type TDB_KEYS = typeof DB_KEYS;
 	export type RecordFromKeys<T extends readonly PropertyKey[], V> = Record<T[number], V>;
@@ -33,22 +38,29 @@ declare global {
 	export type Model = {
 		fields: Field[];
 		attrs?: string[];
+		// permissions in model not necessary in UI but server should stuff
+		// them in models when def selected  models from UI
 		permissions?: string;
+		// ModelsHandler set it as lowercased modelName as default
+		// in routName input boxes
+		routeName?: string;
 	};
 	// checkbox and radio group component items label text and checkbox/radio value
-	export type TCROptionItem = string | { label: string; value: string };
+	// export type TCROptionItem = string | { label: string; value: string };
 	export type TAppSettings = Record<string, boolean>;
 	export type RouteName = string;
 	export type ModelName = string;
 	export type EnumName = string;
 	export type Models = Record<string, Model>;
-	export type SelectedModel = {
-		routeName: string;
-		permissions?: string;
-	};
+	export type SelectedModel =
+		| {
+				routeName: string;
+				permissions: string;
+		  }
+		| Model;
 	export type SelectedModels = SvelteMap<RouteName, SelectedModel>;
 	export type Components = string[];
-	export type Payload = Record<string, SelectedModels | Model | Components | string>; // { route: string | null } = { route: null };
+	export type Payload = Record<string, SelectedModels | Models | Components | string>; // { route: string | null } = { route: null };
 	export type TEnum = Record<string, string>;
 	export type TEnums = Record<string, TEnum>;
 	export type TCallbackFunc = (() => void) | undefined;

@@ -11,22 +11,24 @@ export default class Tooltip {
 	private onClose?: () => void;
 	private scrollHandler?: () => void;
 	private autoCloseTimer?: ReturnType<typeof setTimeout>;
-	constructor() {}
+
 	isActive() {
 		return this.tooltipEl !== undefined;
 	}
 
 	private async fadeOutAndRemove() {
-		// console.log('[OrmThree] fadeOutAndRemove')
-		if (!this.tooltipEl) {
-			return;
-		}
+		if (!this.tooltipEl) return;
 
 		this.tooltipEl.style.opacity = '0';
 		await new Promise((r) => setTimeout(r, 300));
-		this.tooltipEl.remove();
-		this.tooltipEl = undefined;
-		this.anchorRect = undefined;
+
+		try {
+			this.tooltipEl && this.tooltipEl.remove();
+			this.tooltipEl = undefined;
+			this.anchorRect = undefined;
+		} catch (err: unknown) {
+			handleTryCatch(err, 'fadeOutAndRemove');
+		}
 
 		// cleanup listeners
 		if (this.scrollHandler) {
@@ -41,9 +43,7 @@ export default class Tooltip {
 	}
 
 	private updatePosition() {
-		if (!this.tooltipEl || !this.anchorRect) {
-			return;
-		}
+		if (!this.tooltipEl || !this.anchorRect) return;
 
 		const tooltipRect = this.tooltipEl.getBoundingClientRect();
 		const viewportWidth = document.documentElement.clientWidth;
@@ -124,8 +124,8 @@ export default class Tooltip {
 			fontSize: '14px',
 			width: 'auto',
 			padding: this.timeout === 0 ? '12px 32px 8px 12px' : '12px 12px 8px 12px',
-			/*transition: 'opacity 0.3s ease, left 0.2s cubic-bezier(0.25, 1, 0.5, 1), top 0.2s cubic-bezier(0.25, 1, 0.5, 1)',*/
-			...this.userStyles,
+			transition: 'opacity 0.3s ease',
+			...this.userStyles
 		});
 	}
 
@@ -172,7 +172,10 @@ export default class Tooltip {
 		} else {
 			this.tooltipEl = content;
 		}
-
+		if (!this.tooltipEl) {
+			console.log('[reactive-tooltip] show -- no tooltipEl ');
+			return;
+		}
 		this.tooltipEl.classList.add('dynamic-tooltip');
 		Object.assign(this.tooltipEl.style, { position: 'fixed', opacity: '0' });
 
@@ -199,8 +202,7 @@ export default class Tooltip {
 				border: 'none',
 				cursor: 'pointer',
 				fontSize: '14px',
-				opacity: '0.7',
-				zIndex: '9999',
+				opacity: '0.7'
 			});
 			btn.onclick = (e) => {
 				e.stopPropagation();

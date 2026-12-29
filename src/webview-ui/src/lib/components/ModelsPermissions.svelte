@@ -1,17 +1,23 @@
 <script lang="ts">
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	// import { addMessage } from '../utils/messages.svelte.js'
 	export type CBModels = Record<string, HTMLInputElement>;
 	export type TProps = {
 		userRoles: string[];
 		modelName: string;
 		models: Models;
-		cbGroup: string[];
+		cbGroup: TCheckboxGroup;
 		modelsPermissions: (modelName: string, model: Model) => void;
 	};
-	let { userRoles, modelName, models = $bindable(), cbGroup = $bindable(), modelsPermissions }: TProps = $props();
-	// model holds set of selected roles
+	let {
+		userRoles,
+		modelName,
+		models = $bindable(),
+		modelsPermissions,
+		cbGroup = $bindable<TCheckboxGroup>(),
+	}: TProps = $props();
+	// rolesMap holds set of selected roles
 	const rolesMap = new SvelteMap<string, SvelteSet<string>>();
-
 	// when dropdown is opened set the current selectedModelName
 	let selectedModelName = $state('');
 	let dropdownEl: HTMLDivElement;
@@ -20,17 +26,19 @@
 	// called by ModelsHandler when its checkbox is clicked as it cannot
 	// be selected with no permissions, so we open permmissions dropdown
 	export function openRolesSelector(targetModelName: string) {
-		// console.log('openRolesSelector entry point', modelName);
 		if (targetModelName !== modelName) return;
 
 		let el = document.getElementById(modelName) as HTMLElement;
 		if (!el) return;
 		const span = (el.querySelector('.selectedRoles') as HTMLElement) || el;
-		roleSelected(span, targetModelName);
+		// this opens permissins dropdown when model's checkbox is clicked
+		openPermissionsDropdown(span, targetModelName);
 	}
 
-	async function roleSelected(_: HTMLElement, model: string) {
-		// console.log('role selected', model);
+	// when drop down got role selected it should toggle selected role
+	// clear if already selected or selected otherwise
+	async function openPermissionsDropdown(el: HTMLElement, model: string) {
+		console.log('role selected', model);
 		selectedModelName = model;
 
 		if (dropdownEl && wrapperEl) {
@@ -44,7 +52,7 @@
 	}
 
 	function toggleRole(e: MouseEvent, model: string, role: string) {
-		console.log('toggleRole called', model, role);
+		console.log('[ModelsPermissions] toggleRole called', model, role);
 		e.preventDefault();
 		let set = rolesMap.get(model);
 
@@ -54,20 +62,26 @@
 		}
 
 		if (set.has(role)) {
+			console.log('delete', role);
 			set.delete(role);
 		} else {
+			console.log('add', role);
 			set.add(role);
 		}
-		if (set.size === 0) {
-			cbGroup = cbGroup.filter((modelname) => modelname !== model);
-		} else {
-			cbGroup.push(model);
-		}
-
+		// permissions are held in models so OrmThree should examine
+		// models that have permissions to qualify as selected
+		// or read modelsGroup list-object sent allong the chain as cbGroup
 		if (models[modelName]) {
 			models[modelName].permissions = [...set].join(' ') as string;
+
+			if (models[modelName].permissions) {
+				cbGroup.addOne(modelName);
+			} else {
+				cbGroup.delete(modelName);
+			}
 			modelsPermissions(modelName, models[modelName]);
 		}
+		console.log('ModelsPermissions cbGroup', cbGroup.joinSelected(', '));
 	}
 	function hideDropdown(e: MouseEvent) {
 		e.preventDefault();
@@ -87,16 +101,16 @@
 		onclick={(e: MouseEvent) => {
 			e.preventDefault();
 			const target = e.target as HTMLElement;
+			// this opens permissions dropdown when permissions label is clicked
 			if (target.classList.contains('selectedRoles') || target.closest('.role-list')) {
-				roleSelected(target, modelName);
+				openPermissionsDropdown(target, modelName);
 			}
 		}}
 		onmouseover={(e) => e.preventDefault()}
 		onfocus={() => {}}
 	>
-		<!-- selected roles block list TODO onmouseleave={dismiss}-->
+		<!-- selected roles block list -->
 		<div class="role-list" role="presentation" data-model={modelName}>
-			<!-- ERROR {@const selected = rolesMap.get(modelName) ?? new SvelteSet()} -->
 			{#if selected.size}
 				{#each [...selected] as role (role)}
 					<span class="badge">

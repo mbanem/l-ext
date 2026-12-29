@@ -160,6 +160,44 @@
 	}
 }
 
+@mixin inline-button(
+	$display: inline-block,
+	$width: max-content,
+	$padding: 2px 0.5rem,
+	$text-align: center,
+	$background-color: var(--candidate-bg-color),
+	$color: var(--candidate-color)
+) {
+	display: $display;
+	width: $width;
+	padding: $padding;
+	text-align: $text-align;
+	background-color: $background-color;
+	color: $color;
+	border: none;
+	outline: none;
+	cursor: pointer;
+	transition:
+		transform 0.2s ease-in-out,
+		background-color 0.2s ease-in-out,
+		opacity 0.2s ease-in-out;
+
+	&:hover {
+		opacity: 0.6;
+	}
+
+	&:active {
+		transform: scale(0.98); // Shrinks slightly to give a "pressed" feel
+	}
+
+	&:disabled {
+		color: var(--candidate-color-disabled);
+		background-color: var(--candidate-bg-color-disabled);
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+}
+
 @mixin progress-field($top: 0, $left: 0) {
 	border: 1px solid gray;
 	border-radius: 3px;

@@ -1,3 +1,6 @@
+// Its instance holds all checkbox values as keys and
+// kepps their status exposing some methods and properties
+// for managing the selected list of checkboxes
 import { SvelteSet } from 'svelte/reactivity';
 
 export class CheckboxGroup<T extends string = string> {
@@ -8,14 +11,14 @@ export class CheckboxGroup<T extends string = string> {
 	constructor(options: readonly T[], initialSelected: readonly T[] = []) {
 		this.options = options;
 		this.initial = [...initialSelected];
-		this.reset();
+		this.resetToInitial();
 	}
 
-	get count(): number {
+	get countSelected(): number {
 		return this.selected.size;
 	}
 
-	get isEmpty(): boolean {
+	get noSelected(): boolean {
 		return this.selected.size === 0;
 	}
 
@@ -27,36 +30,51 @@ export class CheckboxGroup<T extends string = string> {
 		return [...this.selected];
 	}
 
-	has(value: T): boolean {
-		return this.selected.has(value);
+	get checked() {
+		return [...this.selected];
 	}
 
-	isOnly(value: T): boolean {
-		return this.selected.size === 1 && this.selected.has(value);
+	has(checkbox: T): boolean {
+		return this.selected.has(checkbox);
 	}
 
-	add(value: T): void {
-		this.selected.add(value);
+	isOnly(checkbox: T): boolean {
+		return this.selected.size === 1 && this.selected.has(checkbox);
 	}
 
-	delete(value: T): boolean {
-		return this.selected.delete(value);
+	addOne(checkbox: T): void {
+		this.selected.add(checkbox);
 	}
 
-	toggle(value: T, force?: boolean): void {
-		const shouldSelect = force ?? !this.selected.has(value);
-		if (shouldSelect) {
-			this.selected.add(value);
+	addManu(checkboxes: T[]): void {
+		for (const checkbox of checkboxes) {
+			this.selected.add(checkbox);
+		}
+	}
+	delete(checkbox: T): boolean {
+		return this.selected.delete(checkbox);
+	}
+
+	toggleState(checkbox: T): void {
+		if (this.selected.has(checkbox)) {
+			this.selected.delete(checkbox);
 		} else {
-			this.selected.delete(value);
+			this.selected.add(checkbox);
 		}
 	}
 
-	setChecked(value: T, checked: boolean): void {
-		this.toggle(value, checked);
+	setChecked(checkbox: T) {
+		this.selected.add(checkbox);
+	}
+	setState(checkbox: T, checked: boolean): void {
+		if (checked) {
+			this.selected.delete(checkbox);
+		} else {
+			this.selected.add(checkbox);
+		}
 	}
 
-	selectAll(): void {
+	setSelectAll(): void {
 		for (const opt of this.options) {
 			this.selected.add(opt);
 		}
@@ -66,17 +84,17 @@ export class CheckboxGroup<T extends string = string> {
 		this.selected.clear();
 	}
 
-	reset(): void {
+	resetToInitial(): void {
 		this.selected.clear();
 		for (const item of this.initial) {
 			this.selected.add(item);
 		}
 	}
 
-	join(separator = ' '): string {
+	joinSelected(separator = ' '): string {
 		return [...this.selected].join(separator);
 	}
-	joinOpt(separator = ' '): string {
+	joinOptions(separator = ' '): string {
 		return [...this.options].join(separator);
 	}
 }

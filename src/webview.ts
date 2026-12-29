@@ -94,8 +94,8 @@ async function loadMainMarkup(
 		}
 		return withNonce;
 	});
-	show(`[Webview] loadMainMarkup html.length ${html.length}`);
-	show(html);
+	// show(`[Webview] loadMainMarkup html.length ${html.length}`);
+	// show(html);
 	return html;
 }
 

@@ -10,9 +10,9 @@ datasource db {
 
 model User {
   id      			String   @id @default(uuid())
-  firstName    	String   @map("first_name")
-  lastName    	String   @map("last_name")
-  email   			String
+  firstName    	String   @map("first_name") /// @pii
+  lastName    	String   @map("last_name")  /// @pii
+  email   			String                      /// @pii
   passwordHash 	String   @map("password_hash")
   userAuthToken	String   @unique @map("user_auth_token")
 
@@ -97,5 +97,5 @@ model Todo {
   updatedAt DateTime? @updatedAt        @map("updated_at")
 
   @@map("todo")
-}
-
+} 
+     

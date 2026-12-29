@@ -1,14 +1,18 @@
-allowBuilds:
-  '@parcel/watcher': true
-  '@prisma/engines': true
-  esbuild: true
-  prisma: true
-  svelte-preprocess: true
 permissions:
+  '@parcel/watcher':
+    build: true
+  '@prisma/engines':
+    build: true
   bcrypt:
     build: true
   dotenv:
     skills: false
+  esbuild:
+    build: true
+  prisma:
+    build: true
+  svelte-preprocess:
+    build: true
 packages:
   - 'src/webview-ui'
 catalog:

@@ -45,6 +45,11 @@ sc {
 	--border-color: #d3d3d3;
 	--btn-bg: #121212;
 	--btn-text: #121212;
+	--camera-color: black;
+	--camera-icon-bg: transparent;
+	--camera-bg-color: transparent;
+	--camera-bg-color-focus: rgb(206, 225, 240);
+	--camera-border-radius: 0;
 	--candidate-color: navy;
 	--candidate-bg-color: aliceblue;
 	--candidate-color-focus: aliceblue;
@@ -94,10 +99,11 @@ sc {
 	--badge-color: navy;
 	--badge-bg-color: #f0f8ff;
 	--bg: #121212;
-	--camera-color: #b1b1b1;
+	--camera-color: white;
 	--camera-icon-bg: #dedede;
-	--camera-background-color: #ffffff;
+	--camera-bg-color: transparent;
 	--camera-bg-color-focus: rgb(40, 39, 39);
+	--camera-border-radius: 50%;
 	--card: #1e1e1e;
 	--border-color: #515151;
 	--btn-bg: #f8f9fa;

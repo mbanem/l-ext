@@ -4,5 +4,7 @@
 			"path": "."
 		}
 	],
-	"settings": {}
+	"settings": {
+		"collapse-terminal.tasks": "pnpm ix, pnpm check, pnpm dev"
+	}
 }

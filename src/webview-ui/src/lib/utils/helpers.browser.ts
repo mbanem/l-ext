@@ -3,6 +3,41 @@ export const handleTryCatch = (err: unknown, info?: string) => {
 	console.log(info, msg);
 };
 
+export function modelNamesSet(models: Models): Set<string> {
+	let set = new Set<string>();
+	Object.entries(models).map(([name]) => set.add(name));
+	return set;
+}
+
+export function modelNamesWithPermissonList(models: Models) {
+	return Object.entries(models)
+		.filter(([_, model]) => Boolean(model.permissions?.trim()))
+		.map(([name]) => name)
+		.join(', ');
+}
+
+export type RoutePermissions = { permissions: string; routeName: string };
+export type ModelOrRoutePermissions = Record<ModelName, Model | RoutePermissions>;
+
+export function exportedModels(models: Models, modelNames: string[]): ModelOrRoutePermissions {
+	const includedSet = new Set(modelNames);
+
+	return Object.fromEntries(
+		Object.entries(models).map(([name, model]) => {
+			if (includedSet.has(name)) {
+				return [name, model];
+			}
+
+			const routePerm: RoutePermissions = {
+				permissions: model.permissions ?? '',
+				routeName: model.routeName ?? name.toLowerCase(),
+			};
+
+			return [name, routePerm];
+		})
+	);
+}
+
 export function anyMissing(anObject: Record<string, any>): boolean {
 	// Matches empty string, whitespace-only, '0', 'null', or 'undefined'
 	const missingRegex = /^(\s*|0|null|undefined)$/;

@@ -1,18 +1,38 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
-	let rbGroup = $state('show');
+	import { messages } from '$lib/utils/messages.svelte.js';
+	let containerEl: HTMLDivElement;
 
-	function setHideGuide(toShow: boolean) {
+	// Optional: Auto-scroll the container whenever new messages are added
+	$effect(() => {
+		if (messages.list.length && containerEl) {
+			containerEl.scrollTop = containerEl.scrollHeight;
+		}
+	});
+	export function addMessage(msg: string) {
+		if (!containerEl) {
+			return;
+		}
+		containerEl.innerText += msg + '\n';
+	}
+	let cbGroup = $state('show');
+	let { toggleAboutPage }: { toggleAboutPage: TCallbackFunc } = $props();
+	function handleAppFlags() {
 		vscode.postMessage({
 			command: 'updateSettings',
-			settings: { OrmThreeAbout: toShow },
-			toShow: toShow,
+			settings: { OrmThreeAbout: cbGroup },
+			toShow: cbGroup,
 		});
 	}
+	let h = $state(false);
 </script>
 
-<div class="top-title">About CRUD Support Configuration</div>
-
+<div class="top-title">CRUD Support Configuration</div>
+<div bind:this={containerEl} class="message-container" class:change-height={h} onclick={() => (h = !h)}>
+	{#each messages.list as msg (msg.id)}
+		<div class="msg">{msg.text}</div>
+	{/each}
+</div>
 <div class="main">
 	<div class="left-column">
 		<div class="title">Navigation Bar</div>
@@ -33,6 +53,12 @@
 			Select external UI components to enhance your pages. Each component includes a "Show in Action" demo, featuring
 			short videos that illustrate typical markup setups and runtime mechanics.
 		</p>
+
+		<!-- <div class="buttons">
+			<button onclick={() => handleAppFlags(false)}>Do not show again</button>
+			<button onclick={() => handleAppFlags(true)}>Show again</button>
+			<button onclick={toggleAboutPage} style="width:4rem;">OK</button>
+		</div> -->
 	</div>
 
 	<div class="right-column">
@@ -61,23 +87,11 @@
 		<div class="controls">
 			<div class="radio-group">
 				<label>
-					<input
-						type="radio"
-						name="guideVisibility"
-						onchange={() => setHideGuide(true)}
-						bind:group={rbGroup}
-						value="show"
-					/>
+					<input type="radio" name="guideVisibility" onchange={handleAppFlags} bind:group={cbGroup} value="show" />
 					Show this page next time
 				</label>
 				<label>
-					<input
-						type="radio"
-						name="guideVisibility"
-						onchange={() => setHideGuide(false)}
-						bind:group={rbGroup}
-						value="hide"
-					/>
+					<input type="radio" name="guideVisibility" onchange={handleAppFlags} bind:group={cbGroup} value="hide" />
 					Do not show it again
 				</label>
 			</div>
@@ -88,11 +102,11 @@
 <style lang="scss">
 	.main {
 		display: grid;
-		grid-template-columns: 30vw 45vw;
-		width: 75vw;
+		grid-template-columns: repeat(2, 1fr);
+		width: 70vw;
 		margin: 0 auto;
 		text-align: justify;
-		color: var(--candidate-color);
+		color: navy;
 
 		.left-column,
 		.right-column {
@@ -107,14 +121,13 @@
 	.top-title,
 	.title {
 		width: max-content;
-		color: var(--keyword-color);
+		color: \var(--keyword-color);
 		font-size: 17px;
 		margin: 0.5rem auto;
 	}
 
 	.top-title {
-		color: var(--candidate-color);
-		font-size: 17px;
+		color: var(--keyword-color);
 		font-weight: 600;
 		margin: 0 auto;
 	}
@@ -122,6 +135,7 @@
 	p {
 		margin-bottom: 1rem;
 		line-height: 1.5;
+		color: var(--candidate-color);
 	}
 
 	.controls {
@@ -149,5 +163,24 @@
 	}
 	x {
 		color: var(--keyword-color);
+	}
+	.message-container {
+		height: 1rem;
+		line-height: 1rem; /* Ensures the 1rem header fits cleanly without vertical clipping */
+		overflow: hidden; /* Hides all messages and scrollbar when collapsed */
+		cursor: pointer;
+		transition: height 0.2s ease;
+
+		.header {
+			white-space: nowrap;
+			text-overflow: ellipsis;
+			overflow: hidden;
+		}
+	}
+
+	.message-container.change-height {
+		height: 80vh;
+		line-height: normal; /* Restores normal spacing for log messages */
+		overflow-y: auto; /* Enables vertical scrolling only when expanded */
 	}
 </style>

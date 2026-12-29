@@ -3,22 +3,14 @@
 	import { vscode } from '$lib/utils/helpers.browser';
 	import { onMount, type Component } from 'svelte';
 	import '$lib/styles/themes.scss';
-	import { applyTheme, getIcon, getInitialTheme, type Theme } from '$lib/utils/toggle-theme';
+	import { applyTheme, getIcon, getInitialTheme, type Theme } from '$lib/utils/toggle-theme.js';
+	// import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 
-	type AboutPageProps = {
-		toggleAboutPage?: () => void;
-	};
-	let theme = $state<Theme>('light');
-
-	function toggleTheme() {
-		theme = theme === 'dark' ? 'light' : 'dark';
-	}
-
-	theme = getInitialTheme();
-
-	$effect(() => {
-		applyTheme(theme);
-	});
+	// let confirmDialog: ConfirmModal;
+	// async function showModal(msg: string) {
+	// 	const confirmed = await confirmDialog.confirm(msg);
+	// 	return confirmed;
+	// }
 
 	type PageKey = 'OrmOne' | 'OrmThree';
 	type TImports = typeof import('./OrmOne.svelte') | typeof import('./OrmThree.svelte');
@@ -28,57 +20,49 @@
 		OrmThree: () => import('./OrmThree.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
-	type AboutKey = 'OrmOneAbout' | 'OrmThreeAbout';
-	type AboutImports = typeof import('./OrmOneAbout.svelte');
-	type AboutModuleLoader = () => Promise<{ default: Component<AboutPageProps> }>;
+	type AboutKey = 'AboutOne' | 'AboutThree' | 'ConfigRequired';
+	type AboutImports =
+		| typeof import('./OrmOneAbout.svelte')
+		| typeof import('./OrmThreeAbout.svelte')
+		| typeof import('./ConfigRequired.svelte');
 
 	// Matches your PascalCase filenames: OrmOneAbout.svelte & OrmThreeAbout.svelte
-	// const aboutPages = {
-	// 	OrmOneAbout: () => import('./OrmOneAbout.svelte'),
-	// 	OrmThreeAbout: () => import('./OrmThreeAbout.svelte'),
-	// 	// ConfigRequired: () => import('./ConfigRequired.svelte'),
-	// } as const satisfies Partial<Record<AboutKey, () => Promise<AboutImports>>>;
-	// 1. Type the map of dynamic imports
-	const aboutPages: Record<AboutKey, AboutModuleLoader> = {
-		OrmOneAbout: () => import('./OrmOneAbout.svelte'),
-		OrmThreeAbout: () => import('./OrmThreeAbout.svelte'),
-	};
-	let isInstalling = $state(false);
-	let key = $state<PageKey>('OrmOne');
-	let akey = $state<AboutKey>('OrmOneAbout');
-	let workerPageActive = $state(false);
+	const aboutPages = {
+		AboutOne: () => import('./OrmOneAbout.svelte'),
+		AboutThree: () => import('./OrmThreeAbout.svelte'),
+		ConfigRequired: () => import('./ConfigRequired.svelte'),
+	} as const satisfies Record<AboutKey, () => Promise<AboutImports>>;
 
-	const aboutKeyFor: Record<PageKey, AboutKey> = {
-		OrmOne: 'OrmOneAbout',
-		OrmThree: 'OrmThreeAbout',
-	};
-	// 2. $derived automatically infers Promise<{ default: Component<AboutPageProps> }>
-	let currentAboutPromise = $derived(aboutPages[akey]());
+	let isInstalling = $state(false);
+	let key = $state<PageKey>('OrmThree');
+	let akey = $state<AboutKey>('AboutThree');
+	let theme = $state<Theme>('light');
+	let aboutPageActive = $state(false);
+
 	// Cache both promises so toggling never re-triggers {#await} or resets form state
-	// let currentPagePromise = $derived(pages[key]());
-	// let currentAboutPromise = $derived(aboutPages[akey]());
-	// let currentAboutPromise = $state<Promise<{ default: Component<AboutPageProps> }> | null>(null);
+	let currentPagePromise = $derived(pages[key]());
+	let currentAboutPromise = $derived(aboutPages[akey]());
 
 	function toggleAboutPage() {
-		if (!workerPageActive) {
-			akey = aboutKeyFor[key]; // ← writes to the real $state
-		}
-		workerPageActive = !workerPageActive;
+		aboutPageActive = !aboutPageActive;
 	}
-	toggleAboutPage satisfies TCallbackFunc;
 	export function toggleInstalling(installing: boolean) {
 		isInstalling = installing;
 	}
+	function toggleTheme() {
+		theme = theme === 'dark' ? 'light' : 'dark';
+		applyTheme(theme);
+	}
 
 	function getInitialPage(): PageKey {
-		let initialPage: PageKey = 'OrmOne';
+		let initialPage: PageKey = 'OrmThree';
 		if ((window as any).__INITIAL_PAGE) {
 			initialPage = (window as any).__INITIAL_PAGE as PageKey;
 			console.log(`[App] Found window.__INITIAL_PAGE = ${initialPage}`);
 			delete (window as any).__INITIAL_PAGE;
 		} else {
 			const appDiv = document.getElementById('app');
-			initialPage = (appDiv?.dataset.initialPage as PageKey) || 'OrmOne';
+			initialPage = (appDiv?.dataset.initialPage as PageKey) || 'OrmThree';
 		}
 		return initialPage;
 	}
@@ -96,6 +80,8 @@
 			return: true,
 		});
 
+		theme = getInitialTheme();
+		applyTheme(theme);
 		key = getInitialPage();
 
 		const handler = (event: MessageEvent) => {
@@ -106,25 +92,33 @@
 						appSettings = msg.settings as TAppSettings;
 						break;
 					case 'showPage': {
-						const payload = msg.payload as PageKey;
-						if (payload in pages) {
-							key = payload;
-							workerPageActive = false; // Return to main form when switching pages
+						const page = msg.page as PageKey;
+						if (page in pages) {
+							key = page;
+							aboutPageActive = false; // Return to main form when switching pages
 						}
-						if (msg.error && msg.error === 'pending found') {
-							vscode.postMessage({
-								command: 'clearPendingState',
-							});
-						}
+						vscode.postMessage({
+							command: 'showInfo',
+							message: `App.svelte got showPage ${page}`,
+						});
 						break;
 					}
 					case 'prismaInitDone':
 						key = 'OrmThree';
-						workerPageActive = false;
+						aboutPageActive = false;
+						vscode.postMessage({
+							command: 'showInfo',
+							message: `Aprisma init done`,
+						});
 						break;
 					case 'showConfigRequired':
-						akey = 'ConfigRequired' as AboutKey;
-						workerPageActive = true;
+						// vscode.postMessage({
+						// 	command: 'showInfo',
+						// 	message: `App.svelte got showConfigRequired`,
+						// });
+						// showModal('showConfigRequired');
+						akey = 'ConfigRequired';
+						aboutPageActive = true;
 						break;
 				}
 			} catch (err: unknown) {
@@ -145,22 +139,26 @@
 			payload: 'close the extension',
 		});
 	}
+	// function showConfigRequired() {
+	// 	akey = (akey === 'AboutOne' ? 'ConfigRequired' : 'AboutOne') as AboutKey;
+	// }
 </script>
 
 <nav>
 	<button class="button" style="width:12rem;" onclick={toggleAboutPage} disabled={isInstalling}>
-		{workerPageActive ? `Back to ${key}` : `About This ${key} Page`}
+		{aboutPageActive ? `Back to ${key}` : `About This ${key} Page`}
 	</button>
 
 	<button class="button push-right" style="width:5rem;" onclick={closeTheApp}>
 		{isInstalling ? 'cancel' : 'close'}
 	</button>
+	<!-- <button onclick={showConfigRequired}>config required</button> -->
 	<button class="icon-btn" onclick={toggleTheme} aria-label="Toggle theme">
 		<span class="icon">{getIcon(theme)}</span>
 	</button>
 </nav>
 <!-- Worker Pages -->
-<div class="main" class:hidden={workerPageActive}>
+<div class="main" class:hidden={aboutPageActive}>
 	{#await currentPagePromise}
 		<div>Loading {key} page...</div>
 	{:then module}
@@ -170,20 +168,18 @@
 	{/await}
 </div>
 <!-- About Pages -->
-<div class="about-page" class:hidden={!workerPageActive}>
+<div class="about-page" class:hidden={!aboutPageActive}>
 	{#await currentAboutPromise}
-		<div>Loading page...</div>
+		<div>Loading {akey} page...</div>
 	{:then aboutModule}
 		<aboutModule.default {toggleAboutPage} />
 	{:catch error}
 		<div>Error loading info: {error.message || String(error)}</div>
 	{/await}
+	<!-- <ConfirmModal bind:this={confirmDialog} /> -->
 </div>
 
 <style lang="scss">
-	.on-top {
-		z-index: 9999;
-	}
 	nav {
 		display: flex;
 		align-items: center;
@@ -222,7 +218,7 @@
 	.main,
 	.about-page {
 		position: relative;
-		width: 100%;
+		width: 100vw;
 		height: calc(100vh - 1.9rem);
 		margin: 0;
 		box-sizing: border-box;

@@ -11,3 +11,5 @@ out/
 .windsurf/
 
 /src/generated/prisma
+
+/src/generated/prisma

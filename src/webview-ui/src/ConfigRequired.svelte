@@ -1,15 +1,14 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
 
-	let { toggleAboutPage }: { toggleAboutPage: TCallbackFunc } = $props();
 	// Local state for the radio buttons.
 	// Default to true (showing the guide).
 	let showGuide = $state(true);
 	let rbGroup = $state('show');
-
+	let { toggleAboutPage }: { toggleAboutPage: TCallbackFunc } = $props();
 	function resumeOnConfigRequired() {
 		// When they click OK, we apply the state from the radio buttons
-		setHideGuide(showGuide);
+		handleAppFlags(showGuide);
 
 		vscode.postMessage({
 			command: 'resumeOnConfigRequired',
@@ -18,11 +17,12 @@
 		toggleAboutPage?.();
 	}
 
-	function setHideGuide(toShow: boolean) {
+	function handleAppFlags(toShow: boolean) {
 		console.log('Setting guide visibility to:', toShow);
 		vscode.postMessage({
 			command: 'updateSettings',
 			settings: { showConfigRequired: toShow },
+			toShow: toShow,
 		});
 	}
 </script>
@@ -92,23 +92,19 @@
 			padding: 1rem;
 			border: 1px solid lightgray;
 			border-radius: 8px;
-
-			// Required for the bottom-right alignment
-			display: flex;
-			flex-direction: column;
 		}
 	}
 
 	.top-title,
 	.title {
 		width: max-content;
-		color: brown;
+		color: \var(--keyword-color);
 		font-size: 17px;
 		margin: 0.5rem auto;
 	}
 
 	.top-title {
-		color: navy;
+		color: var(--keyword-color);
 		font-weight: 600;
 		margin: 0 auto;
 	}
@@ -116,6 +112,7 @@
 	p {
 		margin-bottom: 1rem;
 		line-height: 1.5;
+		color: var(--candidate-color);
 	}
 
 	/* Container for the radios and the OK button*/
@@ -150,6 +147,6 @@
 		}
 	}
 	x {
-		color: brown;
+		color: var(--keyword-color);
 	}
 </style>

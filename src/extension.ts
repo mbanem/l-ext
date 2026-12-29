@@ -369,16 +369,16 @@ export async function activate(context: vscode.ExtensionContext) {
 					return;
 				}
 
-				// show(`[extension] before setupOrmOneMessageHandler`);
+				// show(`[extension] before calling setupOrmOneMessageHandler`);
 
-				let res = await setupOrmOneMessageHandler(context, panel!, paths);
-				if (!res.success) {
-					// show(`[extension] setupOrmOneMessageHandler failed, ${res.success}`);
-					return;
-				} else {
-					show(`[extension] setupOrmOneMessageHandler succeeded, ${res.success}`);
-				}
-
+				// let res = await setupOrmOneMessageHandler(context, panel!, paths);
+				// if (!res.success) {
+				// 	show(`[extension] setupOrmOneMessageHandler failed, ${res.success}`);
+				// 	throw new Error('Failed to establish initial listener');
+				// } else {
+				// 	show(`[extension] setupOrmOneMessageHandler succeeded, ${res.success}`);
+				// }
+				// show(`network is expecting to establish workflow`);
 				panel!.onDidDispose(() => {
 					show('[extension] panel disposed, set panel to undefined');
 					panel = undefined;

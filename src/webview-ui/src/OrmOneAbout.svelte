@@ -1,58 +1,18 @@
 <script lang="ts">
-	import { vscode } from '$lib/utils/helpers.browser';
-	import { onMount } from 'svelte';
-	import MultiplyWorker from './worker.js?worker&inline';
-	let first = $state('0');
-	let second = $state('0');
-	let result = $state('Result: 0');
-	let worker: Worker | undefined;
-	let rbGroup = $state('show');
-
-	function setHideGuide(toShow: boolean) {
-		vscode.postMessage({
-			command: 'updateSettings',
-			settings: { OrmOneAbout: toShow },
-		});
-	}
-	onMount(() => {
-		// web worker
-		const myWorker = new MultiplyWorker();
-		myWorker.onmessage = (e) => {
-			result = e.data;
-			console.log('Message received from worker');
-		};
-		myWorker.onerror = (e) => {
-			console.error('Worker error:', e.message);
-		};
-		worker = myWorker;
-
-		return () => {
-			myWorker.terminate();
-			worker = undefined;
-		};
-	});
-	function calculate() {
-		if (!worker) return;
-
-		worker.postMessage([first, second]);
-		console.log('Message posted to worker');
+	// import { vscode } from '$lib/utils/helpers.browser';
+	let cbGroup = $state('hide');
+	let { toggleAboutPage }: { toggleAboutPage: TCallbackFunc } = $props();
+	function handleAppFlags(toShow: boolean) {
+		// vscode.postMessage({
+		// 	command: 'updateSettings',
+		// 	settings: { OrmOneAbout: toShow },
+		// });
 	}
 </script>
 
-<div class="top-title">About Database and Prisma Initialization</div>
-<!-- worker calculation; hope there will be enough space for it -->
-<div style="z-index:9999">
-	<label>
-		Multiply number 1:
-		<input type="text" bind:value={first} onchange={calculate} />
-	</label>
+<p class="video-link" onclick={() => setVideo(comp)} onkeyup={() => setVideo(comp)} aria-hidden={true}></p>
+<div class="top-title">Database and Prisma Initialization</div>
 
-	<label>
-		Multiply number 2:
-		<input type="text" bind:value={second} onchange={calculate} />
-	</label>
-	<p>{result}</p>
-</div>
 <div class="main">
 	<div class="left-column">
 		<div class="title">Database Parameters</div>
@@ -95,26 +55,15 @@
 				OrmThree
 			</x> page, where you can configure your application routes, permissions, and UI components.
 		</p>
+
 		<div class="controls">
 			<div class="radio-group">
 				<label>
-					<input
-						type="radio"
-						name="guideVisibility"
-						onchange={() => setHideGuide(true)}
-						bind:group={rbGroup}
-						value="show"
-					/>
+					<input type="radio" name="guideVisibility" bind:group={cbGroup} value="show" />
 					Show this page next time
 				</label>
 				<label>
-					<input
-						type="radio"
-						name="guideVisibility"
-						onchange={() => setHideGuide(false)}
-						bind:group={rbGroup}
-						value="hide"
-					/>
+					<input type="radio" name="guideVisibility" bind:group={cbGroup} value="hide" />
 					Do not show it again
 				</label>
 			</div>
@@ -125,11 +74,11 @@
 <style lang="scss">
 	.main {
 		display: grid;
-		grid-template-columns: 30vw 45vw;
-		width: 75vw;
+		grid-template-columns: repeat(2, 1fr);
+		width: 70vw;
 		margin: 0 auto;
 		text-align: justify;
-		color: var(--candidate-color);
+		color: navy;
 
 		.left-column,
 		.right-column {
@@ -144,14 +93,13 @@
 	.top-title,
 	.title {
 		width: max-content;
-		color: var(--keyword-color);
+		color: \var(--keyword-color);
 		font-size: 17px;
 		margin: 0.5rem auto;
 	}
 
 	.top-title {
-		color: var(--candidate-color);
-		font-size: 17px;
+		color: var(--keyword-color);
 		font-weight: 600;
 		margin: 0 auto;
 	}
@@ -159,13 +107,14 @@
 	p {
 		margin-bottom: 1rem;
 		line-height: 1.5;
+		color: var(--candidate-color);
 	}
 
 	.controls {
 		display: flex;
 		justify-content: flex-end; // Pushes radios to left, OK to right
 		// align-items: flex-end;
-		margin-top: 4rem; // Pushes the whole block to the bottom
+		margin-top: -1rem; // Pushes the whole block to the bottom
 		width: 100%;
 		padding-top: 1rem;
 
@@ -186,26 +135,5 @@
 	}
 	x {
 		color: var(--keyword-color);
-	}
-	p {
-		margin: 0 0 1rem 0;
-	}
-
-	.controls {
-		padding: 4vw;
-		width: 75%;
-		margin: 3vw auto;
-		border: 2px solid;
-		border-radius: 6px;
-	}
-
-	.controls label,
-	.controls p,
-	.controls input {
-		font-size: 3vw;
-	}
-
-	.controls div {
-		padding-bottom: 1rem;
 	}
 </style>

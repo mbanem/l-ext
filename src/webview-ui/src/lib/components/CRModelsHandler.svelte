@@ -10,18 +10,12 @@
 
 	export type TProps = {
 		models: Models;
-		selectedModels: SelectedModels;
 		isLoading: boolean;
 		userRoles: string[];
 	};
 
 	// Receive initial models from parent
-	let {
-		models = $bindable({}),
-		selectedModels = $bindable({}),
-		isLoading = $bindable(false),
-		userRoles = [],
-	}: TProps = $props();
+	let { models = $bindable({}), isLoading = $bindable(false), userRoles = [] }: TProps = $props();
 
 	let cbGroup = $state<string[]>([]);
 	let rbGroup = $state('');
@@ -33,7 +27,7 @@
 	// }
 
 	function anySelected() {
-		return Object.keys(selectedModels).length > 0;
+		return Object.values(models).some((model) => Boolean(model.permissions?.trim()));
 	}
 
 	let tooltipBlockEl = $state<HTMLDivElement>();
@@ -61,9 +55,10 @@
 	// let timer: ReturnType<typeof setTimeout> | null = null;
 	const nuiRegex = new RegExp(`\\b@id|@defaults|@updatedAt|@unique\\b`, 'g');
 
+	let;
 	export const exportModels = async () => {
 		// log('exportModels')
-		selectedModels = {};
+		// selectedModels = {};
 		await tick();
 		for (const modelName of cbGroup) {
 			const routeName = (modelWrapperEl.querySelector(`#route${modelName}`) as HTMLInputElement).value;

@@ -3,13 +3,13 @@
 	export { RadioGroup } from '$lib/utils/radio-group.svelte.js';
 	// checkbox/radio group expects string for label and for value,
 	// but when only one is specified it uses it for both
-	export function normalizeOption(item: TCROptionItem): { label: string; value: string } {
-		return typeof item === 'string' ? { label: item, value: item } : item;
+	export function normalizeOption(item: TCROptionItem): { label: string; value: string; selected?: boolean } {
+		return typeof item === 'string' ? { label: item, value: item, selected: false } : { selected: false, ...item };
 	}
 </script>
 
 <script lang="ts">
-	type TCROptionItem = string | { label: string; value: string };
+	type TCROptionItem = string | { label: string; value: string; selected?: boolean };
 
 	type Props = {
 		options: readonly TCROptionItem[];

@@ -61,9 +61,10 @@ export default defineConfig({
 		outDir: resolve(import.meta.dirname, '../../out/webview-assets'),
 		emptyOutDir: true,
 		target: 'es2020',
-		minify: 'esbuild',
+		minify: false, //'esbuild',
 		sourcemap: 'inline',
 		manifest: true,
+		cssCodeSplit: false, // <-- Bundles all CSS into one file; eliminates dynamic CSS preload errors
 
 		rollupOptions: {
 			input: {
