@@ -1,7 +1,3 @@
-<!-- CheckboxRowList.svelte differs from CheckboxList as it 
-		callmrow with two arguments cbGroup: TCheckboxGroup, and
-		item: TLabelValueSelected
--->
 <script module lang="ts">
 	import { CheckboxGroup } from '$lib/utils/checkbox-group.svelte.js';
 	export { CheckboxGroup } from '$lib/utils/checkbox-group.svelte.js';

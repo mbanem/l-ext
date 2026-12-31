@@ -55,19 +55,12 @@ export const sleep = async (ms: number) => {
 		}, ms);
 	});
 };
-export const capitalize = (str: string) => {
-	const spaceUpper = (su: string) => {
-		// getting _string so return ' String' with a leading space
-		return ` ${su[1]?.toUpperCase()}`;
-	};
-	let s = str[0]?.toUpperCase() + str.slice(1);
-	return (
-		s
-			.replace(/\b[a-z](?=[a-z]{2})/g, (char) => char.toUpperCase())
-			// snake_string_format replace _ with space
-			.replace(/(_\w)/, spaceUpper)
-	);
-};
+export function capitalize(str: string): string {
+	return str.toLowerCase().replace(/(^|\s)\p{L}/gu, (char) => char.toUpperCase());
+}
+export function toggleUpperLower(str: string): string {
+	return str === str.toUpperCase() ? capitalize(str) : str.toUpperCase();
+}
 
 export const sixHash = () => {
 	const a = (Math.random() * 46656) | 0;

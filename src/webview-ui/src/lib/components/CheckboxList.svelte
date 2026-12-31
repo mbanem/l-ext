@@ -1,4 +1,3 @@
-<!-- CheckboxList.svelte -->
 <script module lang="ts">
 	import { CheckboxGroup } from '$lib/utils/checkbox-group.svelte.js';
 	export { CheckboxGroup } from '$lib/utils/checkbox-group.svelte.js';
@@ -22,7 +21,9 @@
 		row?: Snippet<[item: TLabelValueSelected, index?: number]>;
 	} = $props();
 	console.log(`CheckboxList cbGroup`, JSON.stringify(cbGroup, null, 2));
-	const normalized = options.map((opt) => normalizeOption(opt));
+	let normalized = $derived.by(() => {
+		return options.map((opt) => normalizeOption(opt));
+	});
 </script>
 
 <!-- if item is a single string it is a value
@@ -39,7 +40,7 @@
 					type="checkbox"
 					value={item.value}
 					checked={cbGroup?.has(item.value)}
-					onchange={(e) => cbGroup?.toggleState(item.value)}
+					onchange={() => cbGroup?.toggleState(item.value)}
 				/>
 				{item.label}
 			</label>

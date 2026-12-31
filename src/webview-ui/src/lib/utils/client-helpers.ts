@@ -14,17 +14,6 @@ export const VALID_EVENTS = [
 	'mouseenter',
 	'mouseleave',
 ] as const;
-export function capitalizeText(str: string): string {
-	// try {
-	// 	// Insert space before capital letters and lowercase letters following digits
-	// 	return str
-	// 		.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-	// 		.replace(/\b\w/g, (char) => char.toUpperCase());
-	// } catch (err) {
-	// 	console.log(err);
-	// }
-	return str;
-}
 // created object should have the following properties
 const attrNames = ['"name": ', '"type": ', '"isArray": ', '"isOptional": ', '"attrs": '];
 // create an object with attrNames with attribute values
@@ -129,17 +118,10 @@ export function formatPhoneNumber(value: string, s: TInputElState): string {
 	// return formatted
 }
 export function capitalize(str: string): string {
-	try {
-		return (
-			str
-				// Insert space before capital letters and lowercase letters following digits
-				.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-				// Capitalize the first letter of every word
-				.replace(/\b\w/g, (char) => char.toUpperCase())
-		);
-	} catch (err) {
-		console.log(err);
-	}
+	return str.toLowerCase().replace(/(^|\s)\p{L}/gu, (char) => char.toUpperCase());
+}
+export function toggleUpperLower(str: string): string {
+	return str === str.toUpperCase() ? capitalize(str) : str.toUpperCase();
 }
 
 // export const setTextColor = (varName: string, color: string) => {

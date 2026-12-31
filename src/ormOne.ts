@@ -4,12 +4,20 @@ import { Client, type QueryResult } from 'pg';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { runCommandStream } from './run-command-stream.js';
-import { CommandResultTracker, holdModelsAndEums, isFile, readFileContent, show } from './extension.js';
+import {
+	CommandResultTracker,
+	holdModelsAndEums,
+	isFile,
+	readFileContent,
+	show,
+	isPostgresFound,
+} from './extension.js';
 import { parsePrismaSchema } from './webview-ui/src/lib/utils/parse-prisma-schema.js';
 import { anyMissing } from './webview-ui/src/lib/utils/helpers.browser.js';
 import { FC } from './webview-ui/src/lib/utils/FC.js';
 import { handleTryCatch } from './copyComponents.js';
 
+let PostgresFound = isPostgresFound();
 const execFileAsync = promisify(execFile);
 const multiline = false; // to be multi=line set it ti false
 // Module-level reference in ormOne.ts (or pass as a parameter)
@@ -104,6 +112,7 @@ function post(command: string, payload: string | number | boolean, rest?: string
 			command,
 			payload,
 			rest,
+			PostgresFound,
 		});
 	} else {
 		show(`post ${command} ${payload}`);
@@ -111,6 +120,7 @@ function post(command: string, payload: string | number | boolean, rest?: string
 		webview.postMessage({
 			command,
 			payload,
+			PostgresFound,
 		});
 	}
 }

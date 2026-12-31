@@ -30,7 +30,7 @@ export class CheckboxGroup<T extends string = string> {
 		return [...this.selected];
 	}
 
-	get checked() {
+	get checked(): T[] {
 		return [...this.selected];
 	}
 

@@ -47,20 +47,22 @@
 		exportValueOn = 'enter',
 		onInputIsReadyCallback = undefined,
 		capitalize: cap = false,
-		clearOnInputIsReady = false
+		clearOnInputIsReady = false,
 	}: PROPS = $props();
 	// let p = $props() as PROPS;
 	let elId = utils.sixHash();
 	const labelUp = `opacity:1;top:3px;z-index:10;`;
 	const labelDown = `opacity:0.5;top:${height / 3}px;z-index:10;`;
 
-	export const capitalize = (str: string) => {
-		if (!str) return str;
-		return str
-			.replace(/_/gm, ' ')
-			.trim()
-			.replace(/(^\w|\s\w)/g, (match) => match.toUpperCase());
-	};
+	export function capitalize(str: string): string {
+		return str.toLowerCase().replace(/(^|\s)\p{L}/gu, (char) => char.toUpperCase());
+	}
+	export function toggleUpperLower(str: string): string {
+		return str === str.toUpperCase() ? capitalize(str) : str.toUpperCase();
+	}
+	interface String {
+		capitalize(): string;
+	}
 	String.prototype.capitalize = function () {
 		return capitalize(this as string);
 	};
@@ -200,7 +202,7 @@
 			height,
 			fontSize: fontsize,
 			margin,
-			value
+			value,
 		});
 		// }
 	});

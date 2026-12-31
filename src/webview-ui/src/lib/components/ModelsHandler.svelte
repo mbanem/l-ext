@@ -5,17 +5,17 @@
 	import Tooltip from '../../lib/utils/reactive-tooltip.js';
 	import ModelPermissions from '$lib/components/ModelsPermissions.svelte';
 	import CheckboxList, { CheckboxGroup, normalizeOption } from '$lib/components/CheckboxList.svelte';
-	import { addMessage } from '../../lib/utils/messages.svelte.js';
-	// import ConfirmModal from '$lib/components/ConfirmModal.svelte';
 
-	// let confirmDialog: ConfirmModal;
-	// let selectedModels = new SvelteMap();
-	// let modalMessage = 'Default text message for modal dialog';
-	// async function showModal(msg?: string) {
-	// 	const confirmed = await confirmDialog.confirm(msg ? msg : modalMessage);
-	// 	return confirmed;
-	// }
 	let tooltip: Tooltip = new Tooltip();
+
+	let msgEl = $state<HTMLElement | undefined>();
+	function addMessage(msg: string) {
+		if (!msgEl) {
+			return;
+		}
+		msgEl.innerText += msg + '\n';
+	}
+
 	// Track child component references for MpdelsPermissions per model name
 	// click on a select modelname checkbox will call openRolesSelector method
 	// on userRolesEls[modelName] object reference
@@ -37,11 +37,13 @@
 	}: TProps = $props();
 	cbGroup = new CheckboxGroup(Object.keys(models));
 
-	// console.log(`[ModelsHandler] props ${JSON.stringify(models, null, 2)}`);
 	let rbGroup = $state('');
 	let openModelName = $state<string | null>(null);
 	let timer: ReturnType<typeof setTimeout> | null = null;
 
+	let modelNames = $derived.by(() => {
+		return Object.keys(models);
+	});
 	let tooltipBlockEl = $state<HTMLDivElement>();
 	let emptyModel: Model = { fields: [], attrs: [], routeName: '' };
 	let includeAll = 'All';
@@ -62,8 +64,10 @@
 	const defaultMessage = 'Add/Remove extra model like Login, Admin,...';
 	const alreadyDefined = 'Module is already registered';
 	const notRegistered = 'Module is not registered yet';
+	const onlyExtraMOdelsAllowed = 'Only extra models can be deleted';
 	const noModelName = 'Please enter model name';
-	const toBeRenamed = 'to be renamed into password at UI';
+	const toBeRenamed = 'password in UI';
+	let modelRemoved = 'model MODEL removed';
 	let message = $state(defaultMessage);
 	let messageColor = $derived(message === defaultMessage ? '' : 'color:tomato;');
 	const nuiRegex = new RegExp(`\\b@id|@defaults|@unique\\b`, 'g');
@@ -175,44 +179,49 @@
 	}
 
 	async function addNewModel(e: MouseEvent | KeyboardEvent | undefined) {
-		debugger;
+		// addMessage(`addNewModel entry point`);
 		if (e) {
 			e.preventDefault();
 			if (e instanceof KeyboardEvent && e.key !== 'Enter') return;
 			if (tooltipBlockEl) tooltipBlockEl.style.opacity = '0';
 		}
 
+		// addMessage(`newModelName ${newModelName}`);
 		const capName = capitalize(newModelName);
-		addMessage(`capName ${capName}`);
+		// addMessage(`capName ${capName}`);
 		if (!capName) return;
 
 		if (models[capName]) {
-			addMessage(`already defined ${capName}`);
 			showInputMessage(alreadyDefined);
 			return;
 		}
 		await tick();
 
 		extraModels.add(capName);
+		// addMessage(`extraModels ${JSON.stringify(extraModels, null, 2)}`);
 		models = {
 			...models,
 			[capName]: { ...emptyModel, routeName: capName, permissions: '' },
 		};
-		addMessage(JSON.stringify(models));
+		// addMessage(`models ${JSON.stringify(models, null, 2)}`);
 		newModelName = '';
 		exportModels();
 	}
 
-	async function deleteModel(e: MouseEvent, targetModelName: string) {
-		const confirmed = true;
-		if (confirmed) {
-			delete models[targetModelName];
-		}
-	}
-
 	async function removeModel(e: MouseEvent) {
 		const capName = capitalize(newModelName);
-		await deleteModel(e, capName);
+		if (models[capName] && !extraModels.has(capName)) {
+			showInputMessage(onlyExtraMOdelsAllowed);
+			return;
+		}
+		extraModels.delete(capName);
+		if (!models[capName]) {
+			showInputMessage(notRegistered);
+			return;
+		}
+
+		delete models[capName];
+		showInputMessage(modelRemoved.replace(/MODEL/, capName));
 	}
 
 	function removeExtraModelField(e: MouseEvent, modelName: string) {
@@ -236,23 +245,12 @@
 			addNewModel(undefined);
 			await tick();
 		}
-		// for (const [modelName, model] of Object.entries(models)) {
-		// 	addMessage(modelName);
-		// 	addMessage(JSON.stringify(model));
-		// 	addMessage('----------');
-		// }
 	}
 
 	onMount(() => {
-		addMessage('onMount entry point');
 		setTimeout(() => {
 			cbGroup = new CheckboxGroup(Object.keys(models));
 			addExtraModels();
-			addMessage(`ModelsHandler builds cbGroup from models`);
-			addMessage(JSON.stringify(cbGroup));
-			for (const modelName of Object.keys(models)) {
-				addMessage(modelName);
-			}
 		}, 300);
 	});
 
@@ -318,168 +316,183 @@
 		models[modelName].routeName = (e.currentTarget as HTMLInputElement).value.toLowerCase();
 		console.log('read model routeName', models[modelName].routeName);
 	}
+	let flipped = $state(false);
 </script>
 
-{#snippet tooltipBlock(activeModelName: string)}
-	<div>
-		{#each extraModels as model (model)}
-			<label>
-				<input
-					type="radio"
-					name="extraModelRadio"
-					value={model}
-					onchange={(e) => handleRadioSelect(e, model, activeModelName)}
-				/>
-				{model}
-			</label>
-		{/each}
-		{#if extraModelsSize >= 2}
-			<label>
-				<input
-					type="radio"
-					name="extraModelRadio"
-					value={includeAll}
-					onchange={(e) => handleRadioSelect(e, includeAll, activeModelName)}
-				/>
-				{extraModelsSize === 2 ? 'Both' : includeAll}
-			</label>
+<svelte:head>
+	<title>CRUD Support</title>
+</svelte:head>
+<svelte:window ondblclick={() => (flipped = !flipped)} />
+<div class:hidden={flipped}>
+	{#snippet tooltipBlock(activeModelName: string)}
+		<div>
+			{#each extraModels as model (model)}
+				<label>
+					<input
+						type="radio"
+						name="extraModelRadio"
+						value={model}
+						onchange={(e) => handleRadioSelect(e, model, activeModelName)}
+					/>
+					{model}
+				</label>
+			{/each}
+			{#if extraModelsSize >= 2}
+				<label>
+					<input
+						type="radio"
+						name="extraModelRadio"
+						value={includeAll}
+						onchange={(e) => handleRadioSelect(e, includeAll, activeModelName)}
+					/>
+					{extraModelsSize === 2 ? 'Both' : includeAll}
+				</label>
+			{/if}
+		</div>
+	{/snippet}
+
+	<div bind:this={tooltipBlockEl} class="radio-tooltip">
+		{#if openModelName}
+			{@render tooltipBlock(openModelName)}
 		{/if}
 	</div>
-{/snippet}
+	<div bind:this={notDataEntryEl} class="no-data-entry">
+		{tooltipMessage}
+	</div>
 
-<div bind:this={tooltipBlockEl} class="radio-tooltip">
-	{#if openModelName}
-		{@render tooltipBlock(openModelName)}
-	{/if}
-</div>
-<div bind:this={notDataEntryEl} class="no-data-entry">
-	{tooltipMessage}
-</div>
-
-<!-- permissions are bound to their model
+	<!-- permissions are bound to their model
 		and rendered when their parent summary is
 		rendered in the models handler model list
 -->
-{#snippet permissions(modelName: string)}
-	<ModelPermissions
-		bind:this={userRolesEls[modelName]}
-		{userRoles}
-		bind:models
-		bind:cbGroup
-		{modelName}
-		{modelsPermissions}
-	/>
-{/snippet}
-
-{#snippet summaryDetailsModel(item: TLabelValueSelected)}
-	{console.log('summaryDetailsModel', item.value)}
-	{@const modelName = item.value}
-	{@const modely = models[modelName] as Model}
-	<!-- onchange={exportModels} -->
-	<div style="position:relative;">
-		<input
-			type="text"
-			id={`route${modelName}`}
-			value={models[modelName]?.routeName}
-			onblur={(e: FocusEvent) => setRouteName(e, modelName)}
-			onmouseenter={willBeRouteName}
-			onmouseleave={() => {
-				clearTimeout(timer as NodeJS.Timeout);
-				tooltip.hide();
-			}}
-			style="position:absolute;top:0;left:4px;color:var(--candidate-color);background-color:var(--candidate-bg-color);width:5rem;height:1rem;padding:0 0 0 5px;margin:4px 0 0 0;border:none;font-size:14px;"
+	{#snippet permissions(modelName: string)}
+		<ModelPermissions
+			bind:this={userRolesEls[modelName]}
+			{userRoles}
+			bind:models
+			bind:cbGroup
+			{modelName}
+			{modelsPermissions}
 		/>
-		<input
-			type="checkbox"
-			onclick={exportModels}
-			style="position:absolute;top:0;left:6rem;"
-			value={modelName}
-			class="model-checkboxes"
-		/>
-		<details
-			open={openModelName === modelName}
-			ontoggle={(e) => {
-				const det = e.target as HTMLDetailsElement;
-				if (det.open) {
-					openModelName = modelName;
-				} else if (openModelName === modelName) {
-					openModelName = null;
-					hideCopyFieldTooltip();
-				}
-			}}
-			class="model-details"
-		>
-			<summary class="cr-model-name">
-				{capitalize(modelName)}
-				{@render permissions(modelName)}
-			</summary>
+	{/snippet}
 
-			<div class="cr-fields-column" onclick={(e) => removeExtraModelField(e, modelName)} aria-hidden={true}>
-				{#if extraModels.has(modelName)}
-					<p class:remove-field={openModelName === modelName}>click field name to remove</p>
-				{/if}
-				{#each modely.fields as field (field.name)}
-					{@const attrClass = fieldAttrsClass(field)}
-					<section
-						// style:cursor={noCopyAllowed ? 'not-allowed !important' : 'pointer'}
-						class:nui-field={noCopyAllowed}
-						data-entry={field.isDataEntry}
-						data-extra={extraModels.has(modelName)}
-						onmouseenter={(e) => showCopyFieldTooltip(e, modelName)}
-						onmouseleave={hideCopyFieldTooltip}
-						aria-hidden={true}
-					>
-						{field.name}
-					</section>
-					<p style="white-space: pre-line;">
-						type:{field.type} <span class={attrClass}>{fieldAttrs(field)}</span>
-					</p>
-				{/each}
-			</div>
-			<div>
-				{#each modely.attrs as attr (attr)}
-					<p class="cr-model-attr">{attr}</p>
-				{/each}
-			</div>
-		</details>
-	</div>
-{/snippet}
+	{#snippet summaryDetailsModel(item: TLabelValueSelected)}
+		{console.log('summaryDetailsModel', item.value)}
+		{@const modelName = item.value}
+		{@const modely = models[modelName] as Model}
+		<div style="position:relative;">
+			<input
+				type="text"
+				id={`route${modelName}`}
+				value={models[modelName]?.routeName}
+				onblur={(e: FocusEvent) => setRouteName(e, modelName)}
+				onmouseenter={willBeRouteName}
+				onmouseleave={() => {
+					clearTimeout(timer as NodeJS.Timeout);
+					tooltip.hide();
+				}}
+				style="position:absolute;top:0;left:4px;color:var(--candidate-color);background-color:var(--candidate-bg-color);width:5rem;height:1rem;padding:0 0 0 5px;margin:4px 0 0 0;border:none;font-size:14px;"
+			/>
+			<input
+				type="checkbox"
+				onclick={exportModels}
+				style="position:absolute;top:0;left:6rem;"
+				value={modelName}
+				class="model-checkboxes"
+			/>
+			<details
+				open={openModelName === modelName}
+				ontoggle={(e) => {
+					const det = e.target as HTMLDetailsElement;
+					if (det.open) {
+						openModelName = modelName;
+					} else if (openModelName === modelName) {
+						openModelName = null;
+						hideCopyFieldTooltip();
+					}
+				}}
+				class="model-details"
+			>
+				<summary class="cr-model-name">
+					{capitalize(modelName)}
+					{@render permissions(modelName)}
+				</summary>
 
-{#snippet summaryDetailsModels()}
-	{#if !isLoading}
+				<div class="cr-fields-column" onclick={(e) => removeExtraModelField(e, modelName)} aria-hidden={true}>
+					{#if extraModels.has(modelName)}
+						<p class:remove-field={openModelName === modelName}>click field name to remove</p>
+					{/if}
+					{#each modely.fields as field (field.name)}
+						{@const attrClass = fieldAttrsClass(field)}
+						<section
+							class:nui-field={noCopyAllowed}
+							data-entry={field.isDataEntry}
+							data-extra={extraModels.has(modelName)}
+							onmouseenter={(e) => showCopyFieldTooltip(e, modelName)}
+							onmouseleave={hideCopyFieldTooltip}
+							aria-hidden={true}
+						>
+							{field.name}
+						</section>
+						<p style="white-space: pre-line;">
+							type:{field.type} <span class={attrClass}>{fieldAttrs(field)}</span>
+						</p>
+					{/each}
+				</div>
+				<div>
+					{#each modely.attrs as attr (attr)}
+						<p class="cr-model-attr">{attr}</p>
+					{/each}
+				</div>
+			</details>
+		</div>
+	{/snippet}
+
+	{#snippet summaryDetailsModels()}
 		<div bind:this={modelWrapperEl} class="model-wrapper">
 			{#key models}
-				<CheckboxList options={Object.keys(models)} bind:cbGroup row={summaryDetailsModel}></CheckboxList>
+				<CheckboxList options={modelNames} bind:cbGroup row={summaryDetailsModel}></CheckboxList>
 			{/key}
 		</div>
-	{/if}
-{/snippet}
+	{/snippet}
 
-<div class="container">
-	<div class="schema-container">
-		<p class="orm-models-caption">ORM Models -- and Route Names</p>
-		<div bind:this={modelWrapperEl} class="model-wrapper">
-			{#if isLoading}
-				<div class="spinner-wrapper">
-					<span class="spinner"></span><span>Loading models...</span>
-				</div>
-			{/if}
-			{#if !isLoading}
-				{@render summaryDetailsModels()}
-			{/if}
+	<div class="container">
+		<div class="schema-container">
+			<p class="orm-models-caption">ORM Models -- and Route Names</p>
+			<div bind:this={modelWrapperEl} class="model-wrapper">
+				{#if isLoading}
+					<div class="spinner-wrapper">
+						<span class="spinner"></span><span>Loading models...</span>
+					</div>
+				{/if}
+				{#if !isLoading}
+					{@render summaryDetailsModels()}
+				{/if}
+			</div>
 		</div>
-	</div>
-	<div class="add-extra-model">
-		<span class="main-class" style={messageColor}>{message}</span>
-		<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
-		<button onclick={addNewModel} disabled={!newModelName}>add</button>
-		<button onclick={removeModel} disabled={!newModelName}>remove</button>
+		<div class="add-extra-model">
+			<span class="main-class" style={messageColor}>{message}</span>
+			<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
+			<button onclick={addNewModel} disabled={!newModelName}>add</button>
+			<button onclick={removeModel} disabled={!newModelName}>remove</button>
+		</div>
 	</div>
 </div>
 
-<!-- <ConfirmModal bind:this={confirmDialog} /> -->
+<div class:hidden={!flipped} class="info">
+	<pre class="messages" bind:this={msgEl}>messages</pre>
+</div>
+-
 
 <style lang="scss">
+	.messages {
+		width: 100vw;
+		height: 90vh;
+		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
+	}
+	.hidden {
+		display: none;
+	}
 	*,
 	*::before {
 		box-sizing: border-box;

@@ -12,7 +12,7 @@ function getNonce(): string {
 export async function displayWebview(
 	context: vscode.ExtensionContext,
 	panel: vscode.WebviewPanel,
-	initialPage: 'OrmOne' | 'OrmThree'
+	initialPage: PageKey //'OrmOne' | 'OrmThree' | 'AppStructure'
 ): Promise<TResult> {
 	show(`[Webview] displayWebview with initialPage: ${initialPage}`);
 	try {

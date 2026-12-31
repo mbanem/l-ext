@@ -83,7 +83,7 @@
 		}
 	}
 
-	type DbEls = Record<string, HTMLInputElement | null>;
+	// type DbEls = Record<string, HTMLInputElement | null>;
 	const dbState = $state<{ db: DbParams; els: DbEls }>({
 		db: {
 			name: 'dbrony',

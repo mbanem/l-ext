@@ -12,12 +12,14 @@
 	// 	return confirmed;
 	// }
 
-	type PageKey = 'OrmOne' | 'OrmThree';
-	type TImports = typeof import('./OrmOne.svelte') | typeof import('./OrmThree.svelte');
+	// type PageKey = 'OrmOne' | 'OrmThree' | 'AppStructure';
+	type TImports =
+		typeof import('./OrmOne.svelte') | typeof import('./OrmThree.svelte') | typeof import('./AppStructure.svelte');
 
 	const pages = {
 		OrmOne: () => import('./OrmOne.svelte'),
 		OrmThree: () => import('./OrmThree.svelte'),
+		AppStructure: () => import('./AppStructure.svelte'),
 	} as const satisfies Record<PageKey, () => Promise<TImports>>;
 
 	type AboutKey = 'AboutOne' | 'AboutThree' | 'ConfigRequired';
@@ -46,8 +48,12 @@
 	function toggleAboutPage() {
 		aboutPageActive = !aboutPageActive;
 	}
-	export function toggleInstalling(installing: boolean) {
-		isInstalling = installing;
+	export function toggleInstalling(action: boolean | string) {
+		if (typeof action === 'boolean') {
+			isInstalling = action;
+		} else {
+			key = action as PageKey;
+		}
 	}
 	function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';

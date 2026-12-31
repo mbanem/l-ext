@@ -17,27 +17,30 @@
 		}
 		msgEl.innerText += msg + '\n';
 	}
-	let selectedModelNames = $derived(modelsWithPermissions(models));
-	async function handleContinue() {
-		const hasSelectedModels = Object.keys(selectedModels).length > 0;
 
-		if (!hasSelectedModels) {
-			const confirmed = await confirmModal.confirm(noModelsPrompt);
-			console.log('confirmModal answered', confirmed);
+	// async function handleContinue() {
+	// 	const hasSelectedModels = Object.keys(selectedModels).length > 0;
 
-			addMessage(confirmed ? 'payloasd confirmed' : 'payload cancelled');
-		}
-		return confirmed;
-	}
+	// 	if (!hasSelectedModels) {
+	// 		const confirmed = await confirmModal.confirm(noModelsPrompt);
+	// 		console.log('confirmModal answered', confirmed);
+
+	// 		// addMessage(confirmed ? 'payloasd confirmed' : 'payload cancelled');
+	// 	}
+	// 	return confirmed;
+	// }
 
 	type TProps = {
 		toggleInstalling: (tf: boolean) => void;
 	};
+	// inform App.svelte of installing to keep button disabled
 	let { toggleInstalling }: TProps = $props();
 
 	let hoveredComponent = $state<string | null>(null);
-	let videoUris = $state<Record<string, string>>({});
-	let videoName = $state('');
+	let videoNames = $state<string[]>([]);
+
+	let webviewUri = $state('');
+	let videoNameUri = $state<string>('');
 	let videoDialogEl = $state<HTMLDialogElement | null>(null);
 	// let components = $state<string[]>([]);
 
@@ -48,9 +51,10 @@
 
 	// NOTE name includes extension .mp4
 	async function setVideo(name: string) {
-		addMessage(name);
-		videoName = name; //.slice(0, -4);
-		addMessage(videoUris[name]);
+		// addMessage(name);
+		// videoName = name; //.slice(0, -4);
+		videoNameUri = webviewUri.replace(/NAME/, name);
+		// addMessage(videoUris[name]);
 		// Wait for Svelte 5 to update the DOM reactive markup based on the new videoName
 		await tick();
 		// Open modal once video name is set
@@ -59,7 +63,7 @@
 
 	function closeModal() {
 		videoDialogEl?.close();
-		videoName = '';
+		// videoName = '';
 	}
 
 	function handleDialogClick(e: MouseEvent) {
@@ -78,6 +82,7 @@
 			closeModal();
 		}
 	}
+	let selectedModelNames = $derived(modelsWithPermissions(models));
 	const exclude = 'Exclude'; // repeated string DRY
 	let appName = $state('');
 	let isLoading = $state(true);
@@ -86,27 +91,28 @@
 	// when any checkbox on a component model list is selected
 	// the component keeps this selectedModels in sync
 	// it is Record<ModelName,{routeName, permissions?}>
-	let selectedModels = $state(new SvelteMap<string, SelectedModels>());
+	// let selectedModels = $state(new SvelteMap<string, SelectedModels>());
 	let userRoles = $state<string[]>([]);
 	// // what components users want to include in newly generated pages
-	let crComponents: string[] = $state([]);
+	// let crComponents: string[] = $state([]);
 
 	// what authentication/authorization to implement should be optional?
-	let appFeatures: string[] = $state([]);
+	// let appFeatures: string[] = $state([]);
 
 	// Webview sends message to the extension
-	function createCRUDSupport(e: MouseEvent) {
+	function setAppStructure(e: MouseEvent) {
 		if (buttonDisabled) {
 			return;
 		}
 		inAction = true;
+		// inform App.svelte to disable buttons
 		toggleInstalling(inAction);
 		const el = e.target as HTMLDivElement;
 		el.style.cursor = 'none';
 		let payload = getPayload();
 		vscode.postMessage({
-			command: 'CreateCrudSupport',
-			payload: payload,
+			command: 'setAppStructure',
+			payload,
 		});
 	}
 	function closetheApp() {
@@ -153,15 +159,6 @@
 			selected: false,
 		}));
 	}
-	// const componentsOptions = [
-	// 	{ label: 'CheckboxGroup', value: 'CheckboxGroup.mp4' },
-	// 	{ label: 'InputText', value: 'InputText.mp4' },
-	// 	{ label: 'ModelsHandler', value: 'ModelsHandler.mp4', selected: true },
-	// 	{ label: 'OrmOne', value: 'OrmOne.mp4' },
-	// 	{ label: 'OrmThree', value: 'OrmThree.mp4' },
-	// 	{ label: 'PhoneNumber', value: 'PhoneNumber.mp4', selected: true },
-	// 	{ label: 'RadioGroup', value: 'RadioGroup.mp4', selected: true },
-	// ] as TLabelValueSelected[];
 	// Single source of truth: parent owns both options' labels, values and initial selection
 	let componentsGroup = $derived(
 		new CheckboxGroup(
@@ -176,24 +173,25 @@
 			rbAuthentication.selected === exclude &&
 			rbAuthorization.selected === exclude
 	);
+	// serverr hold schema models w/o routeName and permissions
+	// so for that models we send only RouteAndPermissions
+	// for extraModels we send the whole object
 	type RouteAndPermissions = { permissions: string; routeName: string };
 	type ModelOrRoutePermissions = Record<ModelName, Model | RouteAndPermissions>;
 
-	function getSelectedModels(models: Models, modelNames: Set<string>): ModelOrRoutePermissions {
-		// const includedSet = new Set(modelNames);
-
+	function getSelectedModels(models: Models, schemaModelNames: Set<string>): ModelOrRoutePermissions {
 		return Object.fromEntries(
 			Object.entries(models).map(([name, model]) => {
-				if (modelNames.has(name)) {
-					return [name, model];
+				if (schemaModelNames.has(name)) {
+					// server has modes missing route name and permissions
+					const routePerm: RouteAndPermissions = {
+						permissions: model.permissions ?? '',
+						routeName: model.routeName ?? name.toLowerCase(),
+					};
+					return [name, routePerm];
 				}
-
-				const routePerm: RouteAndPermissions = {
-					permissions: model.permissions ?? '',
-					routeName: model.routeName ?? name.toLowerCase(),
-				};
-
-				return [name, routePerm];
+				// extra models should send whole models with columns
+				return [name, model];
 			})
 		);
 	}
@@ -202,28 +200,35 @@
 		let payload: Payload = {};
 
 		if (!rbAuthentication.is(exclude)) {
+			// return an array
 			payload['authentication'] = rbAuthentication.checked;
 		}
 		if (!rbAuthorization.is(exclude)) {
+			// return an array
 			payload['authorization'] = rbAuthorization.checked;
 		}
 		if (!appFeaturesGroup.noSelected) {
-			payload['navbar-theme'] = appFeaturesGroup.joinSelected(',').split(',');
+			payload['navbar-theme'] = appFeaturesGroup.array;
 		}
 		const selected = getSelectedModels(models, schemaModelNames);
 		if (Object.keys(selected).length > 0) {
 			payload['models'] = selected;
-		}
-
-		if (Object.keys(selected).length === 0) {
+		} else {
 			const confirmed = await confirmModal.confirm(noModelsPrompt);
 			if (!confirmed) {
 				return null;
 			}
 		}
+		addMessage(JSON.stringify(payload, null, 2));
 		return payload;
 	}
 
+	function wakeUpExtension() {
+		vscode.postMessage({
+			command: 'showInfo',
+			message: 'Test from OrmThree before submitting data',
+		});
+	}
 	onMount(() => {
 		toggleInstalling(false);
 		try {
@@ -241,8 +246,12 @@
 						// models = payload.models;
 						userRoles = Object.keys(Object.values(payload.enums)[0] as TEnum).filter(Boolean);
 						appName = payload.appName;
-						videoUris = payload.videoUris;
-						// addMessage(JSON.stringify(videoUris));
+						videoNames = payload.videoNames;
+						webviewUri = payload.webviewUri;
+						// addMessage(`videoNames ${JSON.stringify(videoNames)}`);
+						// addMessage(`webviewUri ${webviewUri}`);
+						// addMessage(`components ${JSON.stringify(payload.components)}`);
+
 						// components = payload.components;
 						createComponentOptions(payload.components);
 
@@ -280,172 +289,144 @@
 			console.log('[OrmThree] onMount try/catch', err);
 		}
 	});
+	let flipped = $state(false);
 </script>
 
 <svelte:head>
 	<title>CRUD Support</title>
 </svelte:head>
-<!-- <p>appFeaturesGroup {appFeaturesGroup.joinSelected(',')}</p> -->
-<!-- <p>rbAuthentication {rbAuthentication.selected}</p>
-<p>rbAuthorization {rbAuthorization.selected}</p> -->
-<!-- <p>models {JSON.stringify(JSON.stringify(modelsGroup.joinSelected(', ')))}</p> -->
-<div bind:this={msgEl}>messages</div>
-<dialog
-	bind:this={videoDialogEl}
-	onclick={handleDialogClick}
-	onclose={() => {
-		videoName = '';
+<button
+	style="inline-block;padding 1px 1rem;"
+	onclick={() => {
+		flipped = !flipped;
 	}}
 >
-	{#if videoUris[videoName]}
-		<div class="modal-content">
-			<button class="close-btn" onclick={closeModal} aria-label="Close modal">✕</button>
+	flip page
+</button><button style="inline-block;padding 1px 1rem;" onclick={getPayload}>get Payload</button><button
+	onclick={wakeUpExtension}
+>
+	post hello
+</button>
+<div class:hidden={flipped} class:disabled={inAction}>
+	<dialog
+		bind:this={videoDialogEl}
+		onclick={handleDialogClick}
+		onclose={() => {
+			videoNameUri = '';
+		}}
+	>
+		{#if videoNameUri}
+			<div class="modal-content">
+				<button class="close-btn" onclick={closeModal} aria-label="Close modal">✕</button>
 
-			<video autoplay loop muted playsinline src={videoUris[videoName]}>
-				<track kind="captions" />
-			</video>
-		</div>
-	{:else}
-		{console.log('[OrmThree] no videoUris[videoName]')}
-	{/if}
-</dialog>
+				<video autoplay loop muted playsinline src={videoNameUri}>
+					<track kind="captions" />
+				</video>
+			</div>
+		{:else}
+			<!-- {addMessage('[OrmThree] no videoNameUri')}
+			console.log('[OrmThree] no videoNameUri'); -->
+		{/if}
+	</dialog>
 
-{#snippet appIncludes()}
-	<div style="margin-bottom:1rem;">
-		<CheckboxList options={appFeaturesOptions} bind:cbGroup={appFeaturesGroup}></CheckboxList>
-	</div>
-	<!-- <label for="Navbar" class="app-labels">
-		<input type="checkbox" id="Navbar" value="NavBar" bind:group={appFeatures} />
-		Include navbar in app root +layout.svelte
-	</label>
-	<label for="ThemeIcon" class="app-labels">
-		<input type="checkbox" id="ThemeIcon" value="ThemeIcon" bind:group={appFeatures} />
-		Include dark/light/system theme icon
-	</label> -->
-
-	<div class="two-columns">
-		<div class="authentication">
-			<RadioList
-				options={authenticationOptions}
-				bind:rbGroup={rbAuthentication}
-				class="styled-list"
-				style="margin:0;"
-			/>
+	{#snippet appIncludes()}
+		<div style="margin-bottom:1rem;">
+			<CheckboxList options={appFeaturesOptions} bind:cbGroup={appFeaturesGroup}></CheckboxList>
 		</div>
-		<div class="authorization">
-			<RadioList
-				options={authorizationOptions}
-				bind:rbGroup={rbAuthorization}
-				class="styled-list"
-				style="width:12rem !important;padding:0;margin:0;"
-			/>
-		</div>
-		<!-- <div class="authentication">
-			{#each ['pasword-based', 'multi-factor MFA', 'certificate-based', 'token-based JWT', exclude] as auth (auth.slice(0, 4))}
-				<label>
-					<input type="radio" name="authentication" value={auth} bind:group={rbAuthentication} />
-					{auth}
-				</label>
-			{/each}
-		</div>
-		<div class="authorization">
-			{#each ['JSON Web Tokens JWT', 'API Keys', 'Bearer Tokens', 'Digest Authentication', 'Mutual TLS', exclude] as auth (auth.slice(0, 4))}
-				<label>
-					<input type="radio" name="authorization" value={auth} bind:group={rbAuthorization} />
-					{auth}
-				</label>
-			{/each}
-		</div> -->
-	</div>
-{/snippet}
-{#snippet componentsList(componentsGroup: TCheckboxGroup, item: TLabelValueSelected)}
-	{console.log('componentsList', JSON.stringify(componentsGroup))}
-	<div class="component-row" class:is-highlighted={hoveredComponent === item.value}>
-		<div class="checkbox-item">
-			<label for={item.label}>
-				<input
-					id={item.label}
-					type="checkbox"
-					value={item.value}
-					checked={componentsGroup.has(item.value)}
-					onchange={(e) => componentsGroup.toggleState(item.value)}
+		<div class="two-columns">
+			<div class="authentication">
+				<RadioList
+					options={authenticationOptions}
+					bind:rbGroup={rbAuthentication}
+					class="styled-list"
+					style="margin:0;"
 				/>
-				{item.label}
-			</label>
+			</div>
+			<div class="authorization">
+				<RadioList
+					options={authorizationOptions}
+					bind:rbGroup={rbAuthorization}
+					class="styled-list"
+					style="width:12rem !important;padding:0;margin:0;"
+				/>
+			</div>
 		</div>
+	{/snippet}
+	{#snippet componentsList(componentsGroup: TCheckboxGroup, item: TLabelValueSelected)}
+		{console.log('componentsList', JSON.stringify(componentsGroup))}
+		<div class="component-row" class:is-highlighted={hoveredComponent === item.value}>
+			<div class="checkbox-item">
+				<label for={item.label}>
+					<input
+						id={item.label}
+						type="checkbox"
+						value={item.value}
+						checked={componentsGroup.has(item.value)}
+						onchange={(e) => componentsGroup.toggleState(item.value)}
+					/>
+					{item.label}
+				</label>
+			</div>
 
-		<button
-			type="button"
-			class="camera-icon"
-			onclick={() => setVideo(item.value)}
-			onmouseenter={() => (hoveredComponent = item.value)}
-			onmouseleave={() => (hoveredComponent = null)}
-			aria-label={`Watch ${item.label} component video`}
-			title={`Watch ${item.label} video`}
-		>
-			📽
-		</button>
-	</div>
-{/snippet}
-
-{#snippet leftColumn()}
-	<div class="cr-left-column">
-		{@render appIncludes()}
-
-		<div class="embellishments" aria-hidden={true}>
-			<CheckboxList options={componentsOptions} bind:cbGroup={componentsGroup} row={componentsList}></CheckboxList>
-			{#if !isLoading}
-				<!-- <p>modelsGroup {selectedModelNames}</p> -->
-			{/if}
-			<!-- {#each components as comp (comp)}
-				<div class="component-row" class:is-highlighted={hoveredComponent === comp}>
-					<div class="checkbox-item">
-						<label for={comp}>
-							<input id={comp} type="checkbox" value={comp} bind:group={crComponents} />
-							{comp}
-						</label>
-					</div>
-					<p
-						class="camera-icon"
-						aria-label={`Watch ${comp} component video`}
-						title={`Watch ${comp} video`}
-						onclick={() => setVideo(comp)}
-						onmouseenter={() => (hoveredComponent = comp)}
-						onmouseleave={() => (hoveredComponent = null)}
-					>
-						📽
-					</p>
-				</div>
-			{/each} -->
-		</div>
-
-		<div class="buttons-row">
 			<button
-				id="createBtnId"
-				onclick={createCRUDSupport}
-				style="font-size: 14px !important;cursor:pointer;margin:0'"
-				disabled={buttonDisabled}
-				class:notallowed={buttonDisabled}
-				aria-hidden={true}
+				type="button"
+				class="camera-icon"
+				onclick={() => setVideo(item.value)}
+				onmouseenter={() => (hoveredComponent = item.value)}
+				onmouseleave={() => (hoveredComponent = null)}
+				aria-label={`Watch ${item.label} component video`}
+				title={`Watch ${item.label} video`}
 			>
-				<span
-					class:spinner={inAction}
-					style="position:absolute;top:4px;left:0;display:inline-block;width: 1em;height: 1em;margin-left:4px;"
-				></span>
-				Continue
+				📽
 			</button>
-			<button onclick={closetheApp} class="button-close">close</button>
 		</div>
-	</div>
-{/snippet}
+	{/snippet}
 
-<div id="crudUIBlockId" class="cr-main-grid">
-	<div class="application-settings">
-		{@render leftColumn()}
+	{#snippet leftColumn()}
+		<div class="cr-left-column">
+			{@render appIncludes()}
+
+			<div class="embellishments" aria-hidden={true}>
+				<CheckboxList options={componentsOptions} bind:cbGroup={componentsGroup} row={componentsList}></CheckboxList>
+			</div>
+
+			<div class="buttons-row">
+				<button
+					id="createBtnId"
+					onclick={setAppStructure}
+					style="font-size: 14px !important;cursor:pointer;margin:0'"
+					disabled={buttonDisabled}
+					class:notallowed={buttonDisabled}
+					aria-hidden={true}
+				>
+					<span
+						class:spinner={inAction}
+						style="position:absolute;top:4px;left:0;display:inline-block;width: 1em;height: 1em;margin-left:4px;"
+					></span>
+					Continue
+				</button>
+				<button onclick={closetheApp} class="button-close">close</button>
+			</div>
+		</div>
+	{/snippet}
+
+	<div id="crudUIBlockId" class="cr-main-grid">
+		<div class="application-settings">
+			{@render leftColumn()}
+		</div>
+		<ModelsHandler bind:models bind:isLoading bind:cbGroup={modelsGroup} bind:userRoles {appName}></ModelsHandler>
+		<!-- <ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles {appName}></ModelsHandler> -->
 	</div>
-	<ModelsHandler bind:models bind:isLoading bind:cbGroup={modelsGroup} bind:userRoles {appName}></ModelsHandler>
-	<!-- <ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles {appName}></ModelsHandler> -->
 </div>
+<div class:hidden={!flipped} class="info">
+	<p>feature {appFeaturesGroup.joinSelected(',')}</p>
+	<p>author {rbAuthentication.selected}</p>
+	<p>authen {rbAuthorization.selected}</p>
+	<p>models {JSON.stringify(modelsGroup.joinSelected(', '))}</p>
+	<p>cpmps {JSON.stringify(componentsGroup.joinSelected(', '))}</p>
+	<pre class="messages" bind:this={msgEl}>messages</pre>
+</div>
+
 {#snippet noModelsPrompt()}
 	<div class="modal-dialog">
 		<p style="color:brown;padding:0;margin:0 0 6px 0;font-size:17px;">Without selected models the extension could</p>
@@ -745,5 +726,22 @@
 		x {
 			color: var(--keyword-color);
 		}
+	}
+	.hidden {
+		display: none;
+	}
+	.disabled {
+		cursor: not-allowed;
+		pointer-events: none;
+	}
+	.messages {
+		height: 60vh;
+		overflow-y: auto;
+	}
+	.info {
+		height: calc(100vh - 2rem);
+		width: 100vw;
+		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
 	}
 </style>

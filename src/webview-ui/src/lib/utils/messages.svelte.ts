@@ -26,4 +26,4 @@ class MessageStore {
 // should import the message coontainer instannce
 export const messages = new MessageStore();
 // export const addMessage = (text: string, type?: AppMessage['type']) => messages.addMessage(text, type);
-export const addMessage = (text: string) => messages.addMessage(text);
+// export const addMessage = (text: string) => messages.addMessage(text);
