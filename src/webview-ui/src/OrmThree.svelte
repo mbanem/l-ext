@@ -100,7 +100,7 @@
 	// let appFeatures: string[] = $state([]);
 
 	// Webview sends message to the extension
-	function setAppStructure(e: MouseEvent) {
+	async function setAppStructure(e: MouseEvent) {
 		if (buttonDisabled) {
 			return;
 		}
@@ -109,10 +109,11 @@
 		toggleInstalling(inAction);
 		const el = e.target as HTMLDivElement;
 		el.style.cursor = 'none';
-		let payload = getPayload();
+		let pload = await getPayload();
+		addMessage(`setAppStructure post ${pload}`);
 		vscode.postMessage({
 			command: 'setAppStructure',
-			payload,
+			payload: pload,
 		});
 	}
 	function closetheApp() {
@@ -176,23 +177,24 @@
 	// serverr hold schema models w/o routeName and permissions
 	// so for that models we send only RouteAndPermissions
 	// for extraModels we send the whole object
-	type RouteAndPermissions = { permissions: string; routeName: string };
-	type ModelOrRoutePermissions = Record<ModelName, Model | RouteAndPermissions>;
 
-	function getSelectedModels(models: Models, schemaModelNames: Set<string>): ModelOrRoutePermissions {
+	function getSelectedModels(
+		models: Models, // or Record<ModelName, Required<Model>>
+		schemaModelNames: Set<string>
+	): ModelOrRoutePermissions {
 		return Object.fromEntries(
-			Object.entries(models).map(([name, model]) => {
-				if (schemaModelNames.has(name)) {
-					// server has modes missing route name and permissions
-					const routePerm: RouteAndPermissions = {
-						permissions: model.permissions ?? '',
-						routeName: model.routeName ?? name.toLowerCase(),
-					};
-					return [name, routePerm];
-				}
-				// extra models should send whole models with columns
-				return [name, model];
-			})
+			Object.entries(models)
+				.filter(([_, model]) => Boolean(model.permissions?.trim()))
+				.map(([name, model]): [ModelName, SelectedModel] => {
+					if (schemaModelNames.has(name)) {
+						const routePerm: RouteAndPermissions = {
+							permissions: model.permissions!, // safe because of the filter above
+							routeName: model.routeName || name.toLowerCase(),
+						};
+						return [name, routePerm];
+					}
+					return [name, model];
+				})
 		);
 	}
 
@@ -201,32 +203,47 @@
 
 		if (!rbAuthentication.is(exclude)) {
 			// return an array
-			payload['authentication'] = rbAuthentication.checked;
+			payload['authentication'] = $state.snapshot(rbAuthentication.checked);
+			addMessage(JSON.stringify(payload['authentication'], null, 2));
 		}
 		if (!rbAuthorization.is(exclude)) {
 			// return an array
-			payload['authorization'] = rbAuthorization.checked;
+			payload['authorization'] = $state.snapshot(rbAuthorization.checked);
+			addMessage(JSON.stringify(payload['authorization'], null, 2));
 		}
 		if (!appFeaturesGroup.noSelected) {
-			payload['navbar-theme'] = appFeaturesGroup.array;
+			payload['navbar-theme'] = $state.snapshot(appFeaturesGroup.array);
+			addMessage(JSON.stringify(payload['navbar-theme'], null, 2));
 		}
+		// components
+		if (componentsGroup.countSelected > 0) {
+			payload['components'] = componentsGroup.array;
+			addMessage(JSON.stringify(payload['components'], null, 2));
+		}
+
 		const selected = getSelectedModels(models, schemaModelNames);
 		if (Object.keys(selected).length > 0) {
-			payload['models'] = selected;
+			payload['models'] = $state.snapshot(selected);
+			addMessage(JSON.stringify(payload['models'], null, 2));
 		} else {
 			const confirmed = await confirmModal.confirm(noModelsPrompt);
 			if (!confirmed) {
 				return null;
 			}
 		}
-		addMessage(JSON.stringify(payload, null, 2));
+		addMessage(`------- final ------------`);
+		addMessage(JSON.stringify(payload['models'], null, 2));
 		return payload;
 	}
 
-	function wakeUpExtension() {
+	async function wakeUpExtension() {
+		const pl = await getPayload();
+		const payload = $state.snapshot(pl);
+		addMessage(JSON.stringify(payload));
 		vscode.postMessage({
 			command: 'showInfo',
 			message: 'Test from OrmThree before submitting data',
+			payload,
 		});
 	}
 	onMount(() => {
@@ -430,14 +447,15 @@
 {#snippet noModelsPrompt()}
 	<div class="modal-dialog">
 		<p style="color:brown;padding:0;margin:0 0 6px 0;font-size:17px;">Without selected models the extension could</p>
-		<pre>1) install selected components into <x>/lib/components/</x>
+		<pre>
+1) install selected components into <x>/lib/components/</x>
 2) if theme icon is selected navbar will be created
 3) if navbar is selected log-in/out buttons are included
 4) install selected type authentication
 5) install selected type authorization
 6) if 4/5 is selected a fake-user with email/password 
     as a VISITOR will be established if missing</pre>
-		<div class="buttons-row">
+		<div>
 			<button onclick={() => confirmModal.settle(true)}>OK</button>
 			<button onclick={() => confirmModal.settle(false)}> Cancel </button>
 		</div>
@@ -705,26 +723,61 @@
 		border: 1px solid gray;
 		border-radius: 8px;
 		width: max-content;
-		padding: 1.3rem 1.3rem 0.7rem 1.3rem;
 		height: auto;
 		font-weight: 400;
+		margin: 0 auto;
 		pre {
-			font-size: 16px;
+			font-size: 15px;
 			font-weight: 400;
 			font-family: georgia serif;
 			padding: 0;
 			margin: 0;
 		}
-		.buttons-row {
-			display: flex;
-			gap: 0.5rem;
-			margin: 0.5rem 0 0 calc(100% - 8.5rem);
-			button {
-				width: 4rem;
+		button {
+			padding: 0;
+			width: 4rem;
+			margin-left: 6px;
+			height: 1.2rem;
+			line-height: 0.8rem;
+			font-size: 14px !important;
+			opacity: 0.6;
+			&:first-child {
+				margin: 0.5rem 0 0 11.5rem;
 			}
 		}
 		x {
 			color: var(--keyword-color);
+		}
+	}
+	.buttons-row {
+		// margin: 6rem 0 0 13.5rem;
+		position: absolute;
+		top: 38rem;
+		left: 14rem;
+		#createBtnId {
+			display: inline-block;
+			outline: none;
+			border: 1px solid gray;
+			border-radius: 5px;
+			font-weight: 400;
+			color: var(--candidate-color);
+			background-color: var(--candidate-bg-color);
+			width: max-content;
+			padding: 2px 1rem 2px 1.3rem;
+			margin-left: auto;
+			cursor: pointer;
+		}
+		.button-close {
+			display: inline-block;
+			outline: none;
+			border: 1px solid gray;
+			border-radius: 5px;
+			font-weight: 400;
+			color: var(--candidate-color);
+			background-color: var(--candidate-bg-color);
+			width: max-content;
+			padding: 2px 1rem 2px 1rem;
+			cursor: pointer;
 		}
 	}
 	.hidden {

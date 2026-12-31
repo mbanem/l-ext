@@ -454,11 +454,12 @@ export async function activate(context: vscode.ExtensionContext) {
 							break;
 
 						case 'setAppStructure':
-							show('[extension] createCRUDSupportPage command sent from OrmThree');
+							show('[extension] setAppStructure command sent from OrmThree');
 							const payload = msg.payload;
-							channel.append(`${JSON.stringify(payload, null, 2)}`);
+							channel.append(payload);
+							// channel.append(`${JSON.stringify(payload, null, 2)}`);
 							channel.show();
-							generateParts(context, channel, paths, payload);
+							generateParts(context, channel, paths, JSON.parse(payload));
 							show('[extension]  sending crudSuportDone');
 							setTimeout(() => {
 								panel!.webview.postMessage({
@@ -471,6 +472,7 @@ export async function activate(context: vscode.ExtensionContext) {
 						case 'showInfo':
 							show(`[extension] showInfo got a message`);
 							show(`showInfo ${msg.message}}`);
+							show(`payload ${JSON.stringify(msg.payload)}`);
 							break;
 						case 'close':
 							show('[extension]  extension is closing, panel!.dispose()');

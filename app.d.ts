@@ -30,6 +30,10 @@ declare global {
 		attrs?: string;
 		permissions?: string;
 	};
+	type EnumName = string;
+
+	type ModelName = string;
+	type Models = Record<string, Model>;
 
 	type Model = {
 		fields: Field[];
@@ -39,18 +43,12 @@ declare global {
 	};
 
 	type RouteName = string;
-	type ModelName = string;
-	type EnumName = string;
-	type Models = Record<string, Model>;
-	type SelectedModel =
-		| {
-				routeName: string;
-				permissions: string;
-		  }
-		| Model;
+	type RouteAndPermissions = { permissions: string; routeName: string };
+	type SelectedModel = Model | RouteAndPermissions;
 	type SelectedModels = Map<RouteName, SelectedModel>;
+	type ModelOrRoutePermissions = Record<ModelName, Model | RouteAndPermissions>;
 	type Components = string[];
-	type Payload = Record<string, SelectedModels | Models | Components | string>;
+	type Payload = Record<string, SelectedModels | Models | ModelOrRoutePermissions | Components | string>;
 	type TEnum = Record<string, string>;
 	type TEnums = Record<string, TEnum>;
 	type TCallbackFunc = (() => void) | undefined;

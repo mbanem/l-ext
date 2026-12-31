@@ -1,3 +1,4 @@
+<!-- ConfirmModal.svelte -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
@@ -64,8 +65,10 @@
 		margin: 0;
 		border: none;
 		border-radius: 8px;
-		background-color: var(--candidate-bg-color);
+		width: fit-content;
+		height: fit-content;
 		color: var(--candidate-color);
+		background-color: var(--candidate-bg-color);
 
 		&::backdrop {
 			background: rgba(0, 0, 0, 0.45);
@@ -80,7 +83,7 @@
 		display: flex;
 		justify-content: flex-end;
 		gap: 0.75rem;
-		margin-top: 1rem;
+		// margin-top: 1rem;
 
 		// button {
 		// 	width: 4rem;

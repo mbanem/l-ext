@@ -8,13 +8,13 @@
 
 	let tooltip: Tooltip = new Tooltip();
 
-	let msgEl = $state<HTMLElement | undefined>();
-	function addMessage(msg: string) {
-		if (!msgEl) {
-			return;
-		}
-		msgEl.innerText += msg + '\n';
-	}
+	// let msgEl = $state<HTMLElement | undefined>();
+	// function addMessage(msg: string) {
+	// 	if (!msgEl) {
+	// 		return;
+	// 	}
+	// 	msgEl.innerText += msg + '\n';
+	// }
 
 	// Track child component references for MpdelsPermissions per model name
 	// click on a select modelname checkbox will call openRolesSelector method
@@ -316,183 +316,183 @@
 		models[modelName].routeName = (e.currentTarget as HTMLInputElement).value.toLowerCase();
 		console.log('read model routeName', models[modelName].routeName);
 	}
-	let flipped = $state(false);
+	// let flipped = $state(false);
 </script>
 
 <svelte:head>
 	<title>CRUD Support</title>
 </svelte:head>
-<svelte:window ondblclick={() => (flipped = !flipped)} />
-<div class:hidden={flipped}>
-	{#snippet tooltipBlock(activeModelName: string)}
-		<div>
-			{#each extraModels as model (model)}
-				<label>
-					<input
-						type="radio"
-						name="extraModelRadio"
-						value={model}
-						onchange={(e) => handleRadioSelect(e, model, activeModelName)}
-					/>
-					{model}
-				</label>
-			{/each}
-			{#if extraModelsSize >= 2}
-				<label>
-					<input
-						type="radio"
-						name="extraModelRadio"
-						value={includeAll}
-						onchange={(e) => handleRadioSelect(e, includeAll, activeModelName)}
-					/>
-					{extraModelsSize === 2 ? 'Both' : includeAll}
-				</label>
-			{/if}
-		</div>
-	{/snippet}
-
-	<div bind:this={tooltipBlockEl} class="radio-tooltip">
-		{#if openModelName}
-			{@render tooltipBlock(openModelName)}
+<!-- <svelte:window ondblclick={() => (flipped = !flipped)} /> -->
+<!-- <div class:hidden={flipped}> -->
+{#snippet tooltipBlock(activeModelName: string)}
+	<div>
+		{#each extraModels as model (model)}
+			<label>
+				<input
+					type="radio"
+					name="extraModelRadio"
+					value={model}
+					onchange={(e) => handleRadioSelect(e, model, activeModelName)}
+				/>
+				{model}
+			</label>
+		{/each}
+		{#if extraModelsSize >= 2}
+			<label>
+				<input
+					type="radio"
+					name="extraModelRadio"
+					value={includeAll}
+					onchange={(e) => handleRadioSelect(e, includeAll, activeModelName)}
+				/>
+				{extraModelsSize === 2 ? 'Both' : includeAll}
+			</label>
 		{/if}
 	</div>
-	<div bind:this={notDataEntryEl} class="no-data-entry">
-		{tooltipMessage}
-	</div>
+{/snippet}
 
-	<!-- permissions are bound to their model
+<div bind:this={tooltipBlockEl} class="radio-tooltip">
+	{#if openModelName}
+		{@render tooltipBlock(openModelName)}
+	{/if}
+</div>
+<div bind:this={notDataEntryEl} class="no-data-entry">
+	{tooltipMessage}
+</div>
+
+<!-- permissions are bound to their model
 		and rendered when their parent summary is
 		rendered in the models handler model list
 -->
-	{#snippet permissions(modelName: string)}
-		<ModelPermissions
-			bind:this={userRolesEls[modelName]}
-			{userRoles}
-			bind:models
-			bind:cbGroup
-			{modelName}
-			{modelsPermissions}
+{#snippet permissions(modelName: string)}
+	<ModelPermissions
+		bind:this={userRolesEls[modelName]}
+		{userRoles}
+		bind:models
+		bind:cbGroup
+		{modelName}
+		{modelsPermissions}
+	/>
+{/snippet}
+
+{#snippet summaryDetailsModel(item: TLabelValueSelected)}
+	{console.log('summaryDetailsModel', item.value)}
+	{@const modelName = item.value}
+	{@const modely = models[modelName] as Model}
+	<div style="position:relative;">
+		<input
+			type="text"
+			id={`route${modelName}`}
+			value={models[modelName]?.routeName}
+			onblur={(e: FocusEvent) => setRouteName(e, modelName)}
+			onmouseenter={willBeRouteName}
+			onmouseleave={() => {
+				clearTimeout(timer as NodeJS.Timeout);
+				tooltip.hide();
+			}}
+			style="position:absolute;top:0;left:4px;color:var(--candidate-color);background-color:var(--candidate-bg-color);width:5rem;height:1rem;padding:0 0 0 5px;margin:4px 0 0 0;border:none;font-size:14px;"
 		/>
-	{/snippet}
+		<input
+			type="checkbox"
+			onclick={exportModels}
+			style="position:absolute;top:0;left:6rem;"
+			value={modelName}
+			class="model-checkboxes"
+		/>
+		<details
+			open={openModelName === modelName}
+			ontoggle={(e) => {
+				const det = e.target as HTMLDetailsElement;
+				if (det.open) {
+					openModelName = modelName;
+				} else if (openModelName === modelName) {
+					openModelName = null;
+					hideCopyFieldTooltip();
+				}
+			}}
+			class="model-details"
+		>
+			<summary class="cr-model-name">
+				{capitalize(modelName)}
+				{@render permissions(modelName)}
+			</summary>
 
-	{#snippet summaryDetailsModel(item: TLabelValueSelected)}
-		{console.log('summaryDetailsModel', item.value)}
-		{@const modelName = item.value}
-		{@const modely = models[modelName] as Model}
-		<div style="position:relative;">
-			<input
-				type="text"
-				id={`route${modelName}`}
-				value={models[modelName]?.routeName}
-				onblur={(e: FocusEvent) => setRouteName(e, modelName)}
-				onmouseenter={willBeRouteName}
-				onmouseleave={() => {
-					clearTimeout(timer as NodeJS.Timeout);
-					tooltip.hide();
-				}}
-				style="position:absolute;top:0;left:4px;color:var(--candidate-color);background-color:var(--candidate-bg-color);width:5rem;height:1rem;padding:0 0 0 5px;margin:4px 0 0 0;border:none;font-size:14px;"
-			/>
-			<input
-				type="checkbox"
-				onclick={exportModels}
-				style="position:absolute;top:0;left:6rem;"
-				value={modelName}
-				class="model-checkboxes"
-			/>
-			<details
-				open={openModelName === modelName}
-				ontoggle={(e) => {
-					const det = e.target as HTMLDetailsElement;
-					if (det.open) {
-						openModelName = modelName;
-					} else if (openModelName === modelName) {
-						openModelName = null;
-						hideCopyFieldTooltip();
-					}
-				}}
-				class="model-details"
-			>
-				<summary class="cr-model-name">
-					{capitalize(modelName)}
-					{@render permissions(modelName)}
-				</summary>
-
-				<div class="cr-fields-column" onclick={(e) => removeExtraModelField(e, modelName)} aria-hidden={true}>
-					{#if extraModels.has(modelName)}
-						<p class:remove-field={openModelName === modelName}>click field name to remove</p>
-					{/if}
-					{#each modely.fields as field (field.name)}
-						{@const attrClass = fieldAttrsClass(field)}
-						<section
-							class:nui-field={noCopyAllowed}
-							data-entry={field.isDataEntry}
-							data-extra={extraModels.has(modelName)}
-							onmouseenter={(e) => showCopyFieldTooltip(e, modelName)}
-							onmouseleave={hideCopyFieldTooltip}
-							aria-hidden={true}
-						>
-							{field.name}
-						</section>
-						<p style="white-space: pre-line;">
-							type:{field.type} <span class={attrClass}>{fieldAttrs(field)}</span>
-						</p>
-					{/each}
-				</div>
-				<div>
-					{#each modely.attrs as attr (attr)}
-						<p class="cr-model-attr">{attr}</p>
-					{/each}
-				</div>
-			</details>
-		</div>
-	{/snippet}
-
-	{#snippet summaryDetailsModels()}
-		<div bind:this={modelWrapperEl} class="model-wrapper">
-			{#key models}
-				<CheckboxList options={modelNames} bind:cbGroup row={summaryDetailsModel}></CheckboxList>
-			{/key}
-		</div>
-	{/snippet}
-
-	<div class="container">
-		<div class="schema-container">
-			<p class="orm-models-caption">ORM Models -- and Route Names</p>
-			<div bind:this={modelWrapperEl} class="model-wrapper">
-				{#if isLoading}
-					<div class="spinner-wrapper">
-						<span class="spinner"></span><span>Loading models...</span>
-					</div>
+			<div class="cr-fields-column" onclick={(e) => removeExtraModelField(e, modelName)} aria-hidden={true}>
+				{#if extraModels.has(modelName)}
+					<p class:remove-field={openModelName === modelName}>click field name to remove</p>
 				{/if}
-				{#if !isLoading}
-					{@render summaryDetailsModels()}
-				{/if}
+				{#each modely.fields as field (field.name)}
+					{@const attrClass = fieldAttrsClass(field)}
+					<section
+						class:nui-field={noCopyAllowed}
+						data-entry={field.isDataEntry}
+						data-extra={extraModels.has(modelName)}
+						onmouseenter={(e) => showCopyFieldTooltip(e, modelName)}
+						onmouseleave={hideCopyFieldTooltip}
+						aria-hidden={true}
+					>
+						{field.name}
+					</section>
+					<p style="white-space: pre-line;">
+						type:{field.type} <span class={attrClass}>{fieldAttrs(field)}</span>
+					</p>
+				{/each}
 			</div>
-		</div>
-		<div class="add-extra-model">
-			<span class="main-class" style={messageColor}>{message}</span>
-			<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
-			<button onclick={addNewModel} disabled={!newModelName}>add</button>
-			<button onclick={removeModel} disabled={!newModelName}>remove</button>
+			<div>
+				{#each modely.attrs as attr (attr)}
+					<p class="cr-model-attr">{attr}</p>
+				{/each}
+			</div>
+		</details>
+	</div>
+{/snippet}
+
+{#snippet summaryDetailsModels()}
+	<div bind:this={modelWrapperEl} class="model-wrapper">
+		{#key models}
+			<CheckboxList options={modelNames} bind:cbGroup row={summaryDetailsModel}></CheckboxList>
+		{/key}
+	</div>
+{/snippet}
+
+<div class="container">
+	<div class="schema-container">
+		<p class="orm-models-caption">ORM Models -- and Route Names</p>
+		<div bind:this={modelWrapperEl} class="model-wrapper">
+			{#if isLoading}
+				<div class="spinner-wrapper">
+					<span class="spinner"></span><span>Loading models...</span>
+				</div>
+			{/if}
+			{#if !isLoading}
+				{@render summaryDetailsModels()}
+			{/if}
 		</div>
 	</div>
+	<div class="add-extra-model">
+		<span class="main-class" style={messageColor}>{message}</span>
+		<input type="text" bind:value={newModelName} onkeyup={addNewModel} placeholder="Add extra model" />
+		<button onclick={addNewModel} disabled={!newModelName}>add</button>
+		<button onclick={removeModel} disabled={!newModelName}>remove</button>
+	</div>
 </div>
+<!-- </div> -->
 
-<div class:hidden={!flipped} class="info">
+<!-- <div class:hidden={!flipped} class="info">
 	<pre class="messages" bind:this={msgEl}>messages</pre>
-</div>
+</div> -->
 -
 
 <style lang="scss">
-	.messages {
-		width: 100vw;
-		height: 90vh;
-		color: var(--candidate-color);
-		background-color: var(--candidate-bg-color);
-	}
-	.hidden {
-		display: none;
-	}
+	// .messages {
+	// 	width: 100vw;
+	// 	height: 90vh;
+	// 	color: var(--candidate-color);
+	// 	background-color: var(--candidate-bg-color);
+	// }
+	// .hidden {
+	// 	display: none;
+	// }
 	*,
 	*::before {
 		box-sizing: border-box;
