@@ -36,14 +36,33 @@ type TFC = {
 
 let models: Models | undefined = undefined;
 let enums: TEnums | undefined = undefined;
+let structureData: { [k: string]: SelectedModel | TEnums } | undefined = undefined;
 export function holdModelsAndEums(arg_models: Models, arg_enums: TEnums) {
 	models = arg_models;
 	show(`enums ${JSON.stringify(arg_enums, null, 2)}`);
 	enums = arg_enums;
 }
-function appStructurePayload(payload: Payload) {
-	show(`PAYLOAD ${JSON.stringify(payload, null, 2)}`);
+function prepareStructureData(payload: Payload) {
+	const payloads = payload.models;
+	if (!payloads) {
+		return;
+	}
+	structureData = Object.fromEntries(
+		Object.entries(payloads).map(([name, model]): [ModelName, SelectedModel] => {
+			// distinguish schema models from extra models
+			if (models?.[name]) {
+				models[name].permissions = model.permissions;
+				models[name].routeName = model.routeName;
+				return [name, models[name]];
+			} else {
+				return [name, model];
+			}
+		})
+	);
+	structureData['enums'] = enums as TEnums;
+	// show(`prepareStructureData ${JSON.stringify(structureData, null, 2)}`);
 }
+
 export const channel = vscode.window.createOutputChannel('CRUD Support');
 export const show = (msg: string | string[], asline: boolean = true) => {
 	if (asline) {
@@ -453,26 +472,36 @@ export async function activate(context: vscode.ExtensionContext) {
 							// schema = ''; // free up memory by clearing schema string after parsing
 							break;
 
-						case 'setAppStructure':
-							show('[extension] setAppStructure command sent from OrmThree');
+						case 'structureData': {
+							show('[extension] structureData command sent from OrmThree');
 							const payload = msg.payload;
 							channel.append(payload);
 							// channel.append(`${JSON.stringify(payload, null, 2)}`);
 							channel.show();
-							generateParts(context, channel, paths, JSON.parse(payload));
-							show('[extension]  sending crudSuportDone');
+							await prepareStructureData(payload);
+							// show(`to StructurePayload ${JSON.stringify(payload.models, null, 2)}`);
+							// generateParts(context, channel, paths, JSON.parse(payload));
+							// show(`[extension]  sending crudSuportDone ${JSON.stringify(payload.models, null, 2)}`);
+							panel!.webview.postMessage({
+								command: 'showPage',
+								page: 'AppStructure',
+							});
+							break;
+						}
+						case 'GetAppConfigData':
+							show(`[extension] got GetAppConfigData ${msg.payload}`);
 							setTimeout(() => {
+								show(`sending structureData ${JSON.stringify(structureData)}`);
 								panel!.webview.postMessage({
-									command: 'appStructureNext',
-									payload: appStructurePayload(payload),
+									command: 'AppConfigData',
+									payload: structureData,
+									// data: JSON.stringify(structureData),
 								});
-							}, 3000);
+							}, 500);
 
 							break;
-						case 'showInfo':
-							show(`[extension] showInfo got a message`);
-							show(`showInfo ${msg.message}}`);
-							show(`payload ${JSON.stringify(msg.payload)}`);
+						case 'ShowInfo':
+							show(`[extension] ShowInfo payload ${JSON.stringify(msg.payload)}`);
 							break;
 						case 'close':
 							show('[extension]  extension is closing, panel!.dispose()');

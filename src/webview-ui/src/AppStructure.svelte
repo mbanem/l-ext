@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { vscode } from '$lib/utils/helpers.browser';
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	type TProps = {
 		toggleInstalling: (tf: boolean) => void;
 	};
@@ -15,20 +15,29 @@
 	}
 
 	onMount(() => {
-		toggleInstalling(false);
+		// addMessage('Test messge onMount to see if it works');
+		// toggleInstalling(false);
+		vscode.postMessage({
+			command: 'GetAppConfigData',
+			payload: `Ready for setting App Structure`,
+		});
 
 		try {
 			const handler = (event: MessageEvent) => {
 				const msg = event.data;
 				switch (msg.command) {
-					case 'appStructureNext': {
+					case 'AppConfigData': {
 						let payload = msg.payload;
+						// let data = msg.data;
+						addMessage(payload); // this is an object
+						addMessage(JSON.stringify(payload, null, 2)); // object stringifued for display
+						// addMessage(`AppConfigData ${JSON.stringify(payload)}`);
 						if (payload.models) {
 							console.log(JSON.stringify(payload.models));
 						}
 						vscode.postMessage({
-							command: 'showInfo',
-							message: `AppStructure.svelte called by extensioin`,
+							command: 'ShowInfo',
+							payload: `AppStructure.svelte called by extensioin`,
 						});
 
 						break;
@@ -61,7 +70,10 @@
 	flip page
 </button>
 
-<div class:hidden={flipped} class:disabled={inAction}></div>
+<div class:hidden={flipped} class:disabled={inAction}>
+	<h1>AppStructure Page</h1>
+	<p>Click 'flip page' to see server sent AppConfigData</p>
+</div>
 <div class:hidden={!flipped} class="info">
 	<pre class="messages" bind:this={msgEl}>messages</pre>
 </div>
@@ -79,5 +91,6 @@
 		width: 100vw;
 		color: var(--candidate-color);
 		background-color: var(--candidate-bg-color);
+		overflow-y: auto;
 	}
 </style>

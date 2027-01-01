@@ -251,7 +251,7 @@
 		setTimeout(() => {
 			cbGroup = new CheckboxGroup(Object.keys(models));
 			addExtraModels();
-		}, 300);
+		}, 600);
 	});
 
 	async function handleRadioSelect(e: Event, selectedModel: string, activeModelName: string) {

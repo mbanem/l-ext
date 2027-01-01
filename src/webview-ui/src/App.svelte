@@ -104,8 +104,8 @@
 							aboutPageActive = false; // Return to main form when switching pages
 						}
 						vscode.postMessage({
-							command: 'showInfo',
-							message: `App.svelte got showPage ${page}`,
+							command: 'ShowInfo',
+							payload: `App.svelte got showPage ${page}`,
 						});
 						break;
 					}
@@ -113,14 +113,14 @@
 						key = 'OrmThree';
 						aboutPageActive = false;
 						vscode.postMessage({
-							command: 'showInfo',
-							message: `Aprisma init done`,
+							command: 'ShowInfo',
+							payload: `Aprisma init done`,
 						});
 						break;
 					case 'showConfigRequired':
 						// vscode.postMessage({
-						// 	command: 'showInfo',
-						// 	message: `App.svelte got showConfigRequired`,
+						// 	command: 'ShowInfo',
+						// 	payload: `App.svelte got showConfigRequired`,
 						// });
 						// showModal('showConfigRequired');
 						akey = 'ConfigRequired';

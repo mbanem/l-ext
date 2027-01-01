@@ -97,21 +97,24 @@ async function deleteUriIfExists(uri: vscode.Uri): Promise<void> {
 const progress = 'progress';
 function post(command: string, payload: string | number | boolean, rest?: string | number) {
 	if (rest) {
-		show(`post ${command} ${payload} `);
 		webview.postMessage({
 			command,
 			payload,
 			rest,
 		});
+	} else if (command === 'showPage') {
+		webview.postMessage({
+			command,
+			page: payload,
+		});
 	} else {
-		show(`post ${command} ${payload}`);
-
 		webview.postMessage({
 			command,
 			payload,
 		});
 	}
 }
+
 // ====================== Main Entry ======================
 export async function setupOrmOneMessageHandler(
 	context: vscode.ExtensionContext,

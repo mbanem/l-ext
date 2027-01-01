@@ -100,19 +100,24 @@
 	// let appFeatures: string[] = $state([]);
 
 	// Webview sends message to the extension
-	async function setAppStructure(e: MouseEvent) {
+	async function structureData(e: MouseEvent) {
 		if (buttonDisabled) {
 			return;
 		}
+		window.dispatchEvent(
+			new MessageEvent('message', {
+				data: { command: 'showPage', page: 'AppStructure' },
+			})
+		);
 		inAction = true;
 		// inform App.svelte to disable buttons
 		toggleInstalling(inAction);
 		const el = e.target as HTMLDivElement;
 		el.style.cursor = 'none';
 		let pload = await getPayload();
-		addMessage(`setAppStructure post ${pload}`);
+		addMessage(`structureData post ${pload}`);
 		vscode.postMessage({
-			command: 'setAppStructure',
+			command: 'structureData',
 			payload: pload,
 		});
 	}
@@ -241,9 +246,8 @@
 		const payload = $state.snapshot(pl);
 		addMessage(JSON.stringify(payload));
 		vscode.postMessage({
-			command: 'showInfo',
-			message: 'Test from OrmThree before submitting data',
-			payload,
+			command: 'ShowInfo',
+			payload: 'Test from OrmThree before submitting data',
 		});
 	}
 	onMount(() => {
@@ -410,7 +414,7 @@
 			<div class="buttons-row">
 				<button
 					id="createBtnId"
-					onclick={setAppStructure}
+					onclick={structureData}
 					style="font-size: 14px !important;cursor:pointer;margin:0'"
 					disabled={buttonDisabled}
 					class:notallowed={buttonDisabled}
