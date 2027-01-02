@@ -10,6 +10,7 @@ declare global {
 
 	var log: typeof console.log;
 
+	type TCallbackFunc = (() => void) | undefined;
 	type TCheckboxGroup<T extends string = string> =
 		import('./src/webview-ui/src/lib/utils/checkbox-group.svelte.js').CheckboxGroup<T>;
 	type TLabelValueSelected = { label: string; value: string; selected?: boolean };
@@ -51,7 +52,6 @@ declare global {
 	type Payload = Record<string, SelectedModels | Models | ModelOrRoutePermissions | Components | string>;
 	type TEnum = Record<string, string>;
 	type TEnums = Record<string, TEnum>;
-	type TCallbackFunc = (() => void) | undefined;
 
 	type TPaths = {
 		root: import('vscode').Uri;

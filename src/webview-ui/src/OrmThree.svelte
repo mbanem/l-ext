@@ -7,6 +7,15 @@
 	import CheckboxList, { CheckboxGroup } from '$lib/components/CheckboxRowList.svelte';
 
 	import ConfirmModal from '$lib/components/ConfirmModal.svelte';
+	import DefineRoles from '$lib/components/DefineRoles.svelte';
+	type TProps = {
+		schemaRoles?: string[];
+		selectedRoles?: string[];
+		toggleRoles?: TCallbackFunc;
+	};
+	let schemaRoles = ['User', 'USER', 'Customer', 'Manager', 'CEO', 'VISITOR', 'admin'];
+	let selectedRoles = $state(schemaRoles);
+
 	let confirmModal: ConfirmModal;
 	let confirmed = false;
 
@@ -250,6 +259,7 @@
 			payload: 'Test from OrmThree before submitting data',
 		});
 	}
+
 	onMount(() => {
 		toggleInstalling(false);
 		try {
@@ -310,25 +320,23 @@
 			console.log('[OrmThree] onMount try/catch', err);
 		}
 	});
-	let flipped = $state(false);
+	let mainPageOff = $state(true);
+	function toggleRoles() {
+		mainPageOff = !mainPageOff;
+	}
 </script>
 
 <svelte:head>
 	<title>CRUD Support</title>
 </svelte:head>
-<button
-	style="inline-block;padding 1px 1rem;"
-	onclick={() => {
-		flipped = !flipped;
-	}}
->
-	flip page
-</button><button style="inline-block;padding 1px 1rem;" onclick={getPayload}>get Payload</button><button
+<!-- <button onclick={toggleRoles}>Roles Handler</button>
+<button style="inline-block;padding 1px 1rem;" onclick={toggleRoles}> display enums </button> -->
+<button style="inline-block;padding 1px 1rem;" onclick={getPayload}> get Payload </button><button
 	onclick={wakeUpExtension}
 >
 	post hello
 </button>
-<div class:hidden={flipped} class:disabled={inAction}>
+<div class:hidden={mainPageOff} class:disabled={inAction}>
 	<dialog
 		bind:this={videoDialogEl}
 		onclick={handleDialogClick}
@@ -412,6 +420,7 @@
 			</div>
 
 			<div class="buttons-row">
+				<button onclick={toggleRoles} class="button-close">roles</button>
 				<button
 					id="createBtnId"
 					onclick={structureData}
@@ -439,13 +448,8 @@
 		<!-- <ModelsHandler {models} bind:selectedModels {isLoading} bind:userRoles {appName}></ModelsHandler> -->
 	</div>
 </div>
-<div class:hidden={!flipped} class="info">
-	<p>feature {appFeaturesGroup.joinSelected(',')}</p>
-	<p>author {rbAuthentication.selected}</p>
-	<p>authen {rbAuthorization.selected}</p>
-	<p>models {JSON.stringify(modelsGroup.joinSelected(', '))}</p>
-	<p>cpmps {JSON.stringify(componentsGroup.joinSelected(', '))}</p>
-	<pre class="messages" bind:this={msgEl}>messages</pre>
+<div class:hidden={!mainPageOff} class="info">
+	<DefineRoles {schemaRoles} bind:selectedRoles {toggleRoles}></DefineRoles>
 </div>
 
 {#snippet noModelsPrompt()}

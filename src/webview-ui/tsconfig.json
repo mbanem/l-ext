@@ -1,6 +1,7 @@
 {
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
+		"allowArbitraryExtensions": true,
 		"lib": ["ES2020", "DOM", "DOM.Iterable"],
 		"useDefineForClassFields": true,
 		"moduleResolution": "bundler",

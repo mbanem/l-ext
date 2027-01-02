@@ -1,5 +1,26 @@
 // import { type TPosition } from '$lib/types/tooltip-args'
+import { tick } from 'svelte';
+export function autoScrollBottom(node: HTMLElement, _length: number) {
+	const scroll = async () => {
+		await tick();
+		// console.log({
+		// 	scrollHeight: node.scrollHeight,
+		// 	clientHeight: node.clientHeight,
+		// 	scrollTop: node.scrollTop
+		// });
+		node.scrollTop = node.scrollHeight;
+	};
 
+	// Initial scroll on mount
+	scroll();
+
+	return {
+		update() {
+			// Defer scroll to ensure DOM has painted new elements and scrollHeight is accurate
+			requestAnimationFrame(scroll);
+		},
+	};
+}
 export const phoneFormat = 'in format xxx-xxx-xxxx, ext. xx';
 export const VALID_EVENTS = [
 	'Enter',
